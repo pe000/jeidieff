@@ -1,3 +1,4 @@
 out/
 out-test/
+# i jar decodificati restano locali; nel repo ci sono i .b64 in lib/jars/
 lib/*.jar

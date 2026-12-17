@@ -18,7 +18,9 @@ Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Sh
 ```
 pdf-reader/
 ├── lib/
-│   └── download-deps.sh  # scarica i jar (Apache PDFBox 3.0.3 + fontbox + pdfbox-io + commons-logging)
+│   ├── jars/               # jar in base64 + SHA256SUMS (committati: niente download necessario)
+│   ├── install-deps.sh     # decodifica i jar da lib/jars/*.b64 e verifica sha256 (fallback: download)
+│   └── download-deps.sh    # fallback: scarica i jar da Maven Central
 ├── src/pdfreader/
 │   ├── Main.java               # entry point
 │   ├── PdfReaderFrame.java     # finestra principale: toolbar, split pane, navigazione, zoom
@@ -37,7 +39,7 @@ pdf-reader/
 ## Requisiti
 
 - JDK 17+ (sviluppato e testato con OpenJDK 21)
-- Nessun Maven/Gradle: le dipendenze (jar PDFBox) si scaricano con `lib/download-deps.sh` (eseguito automaticamente dagli script se mancanti). I jar non sono committati (`lib/*.jar` in `.gitignore`)
+- Nessun Maven/Gradle e **nessuna rete necessaria**: le dipendenze (Apache PDFBox 3.0.3 + fontbox + pdfbox-io + commons-logging) sono committate in `lib/jars/*.jar.b64`; `lib/install-deps.sh` le decodifica in `lib/*.jar` verificando lo sha256 (gli script lo eseguono automaticamente se i jar mancano). Con `lib/*.jar` in `.gitignore` i binari decodificati restano locali; se un `.b64` manca, lo script scarica il jar da Maven Central come fallback
 
 ## Compilazione e avvio
 
