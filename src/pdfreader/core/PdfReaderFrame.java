@@ -17,6 +17,9 @@ import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
@@ -29,11 +32,12 @@ import javax.swing.KeyStroke;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
- * nucleo dell'applicazione: finestra, toolbar di navigazione/zoom, pannello
- * laterale dinamico, barra di stato, event bus.
+ * Nucleo dell'applicazione: finestra con menu bar, toolbar di navigazione/zoom,
+ * pannello laterale dinamico, barra di stato, event bus, registro comandi e
+ * impostazioni (tema, velocità rotella, shortcut).
  *
  * Non conosce le singole funzionalità: le carica dal FeatureRegistry
- * (ServiceLoader) e collega toolbar/scorciatoie/eventi tramite l'interfaccia
+ * (ServiceLoader) e collega menu/toolbar/comandi/eventi tramite l'interfaccia
  * Feature. Nuove funzioni = nuove classi Feature, zero modifiche qui (OCP/DIP).
  */
 public class PdfReaderFrame extends JFrame implements AppContext {
@@ -43,10 +47,12 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     private final PdfDocumentModel model = new PdfDocumentModel();
     private final EventBus eventBus = new EventBus();
     private final RenderService renderService = new RenderService();
+    private final Settings settings = new Settings();
+    private final CommandRegistry commandRegistry = new CommandRegistry(settings);
     private final PageViewer viewer = new PageViewer();
     private final JScrollPane viewerScroll = new JScrollPane(viewer);
 
-    private final JButton openBtn = new JButton("Apri...");
+    private final JButton openBtn;
     private final JButton prevBtn = new JButton("< Indietro");
     private final JButton nextBtn = new JButton("Avanti >");
     private final JTextField pageField = new JTextField(4);
@@ -69,17 +75,90 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         FeatureRegistry registry = new FeatureRegistry(this);
         registry.loadDefaults();
 
+        registerCoreCommands();
+        for (Feature feature : registry.getFeatures()) {
+            for (Command command : feature.commands()) {
+                commandRegistry.register(command);
+            }
+        }
+        openBtn = new JButton(commandRegistry.get("open").getAction());
+
+        buildMenuBar(registry);
         buildToolbar(registry);
         buildContent(registry);
         buildStatusBar();
         wireListeners();
         installWheelScrolling();
+        commandRegistry.applyBindings(getRootPane());
 
         eventBus.subscribe(BookmarksChangedEvent.class, e -> {
             bookmarksDirty = e.dirty();
             updateUiState();
         });
+        Theme.byId(settings.getTheme()).apply(this);
         updateUiState();
+    }
+
+    // ------------------------------------------------------------------
+    // Comandi del nucleo (shortcut configurabili dalle impostazioni)
+    // ------------------------------------------------------------------
+
+    private void registerCoreCommands() {
+        commandRegistry.register(new Command("open", "Apri un file PDF…",
+                new AbstractAction("Apri…") {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        chooseAndOpen();
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK)));
+        commandRegistry.register(new Command("exit", "Esci dall'applicazione",
+                new AbstractAction("Esci") {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        dispose();
+                        System.exit(0);
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK)));
+        commandRegistry.register(new Command("prevPage", "Pagina precedente",
+                new AbstractAction("Pagina precedente") {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        goToPage(currentPage - 1);
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_UP, 0)));
+        commandRegistry.register(new Command("nextPage", "Pagina successiva",
+                new AbstractAction("Pagina successiva") {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        goToPage(currentPage + 1);
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_DOWN, 0)));
+        commandRegistry.register(new Command("zoomIn", "Zoom avanti",
+                new AbstractAction("Zoom avanti") {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        stepZoom(+1);
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, InputEvent.CTRL_DOWN_MASK)));
+        commandRegistry.register(new Command("zoomOut", "Zoom indietro",
+                new AbstractAction("Zoom indietro") {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        stepZoom(-1);
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, InputEvent.CTRL_DOWN_MASK)));
+    }
+
+    private void stepZoom(int delta) {
+        int idx = zoomBox.getSelectedIndex();
+        int next = Math.max(0, Math.min(idx + delta, zoomBox.getItemCount() - 1));
+        zoomBox.setSelectedIndex(next);
     }
 
     // ------------------------------------------------------------------
@@ -126,9 +205,41 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         statusLabel.setText(text);
     }
 
+    @Override
+    public Settings getSettings() {
+        return settings;
+    }
+
+    @Override
+    public CommandRegistry getCommandRegistry() {
+        return commandRegistry;
+    }
+
+    @Override
+    public java.awt.Window getRootWindow() {
+        return this;
+    }
+
     // ------------------------------------------------------------------
     // Costruzione UI
     // ------------------------------------------------------------------
+
+    private void buildMenuBar(FeatureRegistry registry) {
+        JMenuBar menuBar = new JMenuBar();
+        JMenu file = new JMenu("File");
+        file.setMnemonic(KeyEvent.VK_F);
+        file.add(new JMenuItem(commandRegistry.get("open").getAction()));
+        file.addSeparator();
+        file.add(new JMenuItem(commandRegistry.get("exit").getAction()));
+        menuBar.add(file);
+        // menu contribuiti dalle feature (es. Impostazioni)
+        for (Feature feature : registry.getFeatures()) {
+            for (JMenu menu : feature.menus()) {
+                menuBar.add(menu);
+            }
+        }
+        setJMenuBar(menuBar);
+    }
 
     private void buildToolbar(FeatureRegistry registry) {
         JToolBar bar = new JToolBar();
@@ -145,18 +256,13 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         bar.addSeparator();
         bar.add(sidebarToggle);
 
-        // contributi delle feature (azioni e scorciatoie), senza toccare il nucleo
-        boolean first = true;
+        // contributi delle feature (azioni in toolbar)
         for (Feature feature : registry.getFeatures()) {
             if (!feature.toolbarActions().isEmpty()) {
                 bar.addSeparator();
             }
             for (Action action : feature.toolbarActions()) {
                 bar.add(new JButton(action));
-            }
-            for (Feature.KeyBinding kb : feature.keyBindings()) {
-                getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(kb.keyStroke(), kb.name());
-                getRootPane().getActionMap().put(kb.name(), kb.action());
             }
         }
         getContentPane().add(bar, BorderLayout.NORTH);
@@ -176,7 +282,6 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     }
 
     private void wireListeners() {
-        openBtn.addActionListener(e -> chooseAndOpen());
         prevBtn.addActionListener(e -> goToPage(currentPage - 1));
         nextBtn.addActionListener(e -> goToPage(currentPage + 1));
         pageField.addActionListener(e -> {
@@ -188,35 +293,10 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         });
         zoomBox.addActionListener(e -> renderCurrentPage());
         sidebarToggle.addActionListener(e -> setSidebarVisible(sidebarToggle.isSelected()));
-
-        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK), "open");
-        getRootPane().getActionMap().put("open", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                chooseAndOpen();
-            }
-        });
-        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_DOWN, 0), "next");
-        getRootPane().getActionMap().put("next", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                goToPage(currentPage + 1);
-            }
-        });
-        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_UP, 0), "prev");
-        getRootPane().getActionMap().put("prev", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                goToPage(currentPage - 1);
-            }
-        });
     }
 
     // ------------------------------------------------------------------
-    // Scorrimento con la rotella del mouse
+    // Scorrimento con la rotella del mouse (velocità da impostazioni)
     // ------------------------------------------------------------------
 
     private void installWheelScrolling() {
@@ -229,11 +309,7 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     private void handleWheel(MouseWheelEvent e) {
         if (e.isControlDown()) {
             // Ctrl + rotella: zoom avanti / indietro nella combo
-            int idx = zoomBox.getSelectedIndex();
-            int next = idx + (e.getWheelRotation() < 0 ? 1 : -1);
-            if (next >= 0 && next < zoomBox.getItemCount()) {
-                zoomBox.setSelectedIndex(next); // scatena renderCurrentPage()
-            }
+            stepZoom(e.getWheelRotation() < 0 ? +1 : -1);
             e.consume();
             return;
         }
@@ -241,7 +317,7 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         JScrollBar bar = e.isShiftDown()
                 ? viewerScroll.getHorizontalScrollBar()
                 : viewerScroll.getVerticalScrollBar();
-        int amount = e.getWheelRotation() * bar.getUnitIncrement() * 3;
+        int amount = e.getWheelRotation() * bar.getUnitIncrement() * settings.getWheelSpeed();
         int max = Math.max(bar.getMinimum(), bar.getMaximum() - bar.getVisibleAmount());
         bar.setValue(Math.max(bar.getMinimum(), Math.min(bar.getValue() + amount, max)));
         e.consume();

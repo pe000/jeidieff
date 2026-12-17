@@ -11,7 +11,13 @@ Lettore PDF con interfaccia Swing semplice e pannello laterale a toggle con:
 
 Altro: apertura file (`Apri...` o `Ctrl+O`, oppure passandolo da riga di comando), navigazione pagine (`< Indietro` / `Avanti >`, campo pagina, `Pag`/`Ins pag`), zoom (`Adatta larghezza`, 50%–200%), toggle per nascondere/mostrare il pannello laterale, barra di stato con pagina corrente e stato delle modifiche ai segnalibri.
 
-Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Shift+rotella` = scroll orizzontale, `Ctrl+rotella` = zoom avanti/indietro.
+Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Shift+rotella` = scroll orizzontale, `Ctrl+rotella` = zoom avanti/indietro (velocità regolabile dalle impostazioni).
+
+**Menu bar e impostazioni**: menu `File` (Apri…, Esci) e menu `Impostazioni` → `Preferenze…`, che apre una finestra divisa in sezioni con bottoni laterali:
+- **Aspetto** — tema dell'interfaccia Swing: *Swing default (classica)*, *Scura*, *Bianca*; in ogni variante i colori del testo sono accoppiati allo sfondo per restare leggibili. Anteprima in tempo reale.
+- **Comandi** — tabella di tutti i comandi con le shortcut attuali, pannello di modifica con **registrazione da tastiera** (tasto "Registra…", poi premi la combinazione; `ESC` annulla), controllo dei conflitti, ripristino dei default; e **velocità di scorrimento della rotella** (1–10).
+
+Le impostazioni (tema, velocità rotella, shortcut personalizzati) sono persistenti in `~/.pdfreader/settings.properties`.
 
 ## Struttura
 
@@ -30,14 +36,18 @@ pdf-reader/
 │       │   ├── EventBus.java             #   bus eventi type-safe (AppEvent e sottotipi)
 │       │   ├── SidePanel.java            #   pannello laterale dinamico: una card per feature
 │       │   ├── RenderService.java        #   render asincrono delle pagine (cancella il task precedente)
+│       │   ├── Command.java + CommandRegistry.java  # comandi con shortcut configurabili (menu/tastiera)
+│       │   ├── Settings.java             #   impostazioni persistenti (~/.pdfreader/settings.properties)
+│       │   └── Theme.java                #   temi UI: classica / scura / bianca
 │       │   ├── PdfDocumentModel.java     #   wrapper PDFBox: render pagine, lettura/scrittura outline
 │       │   ├── BookmarkNode.java         #   nodo del modello dei segnalibri
 │       │   ├── PageViewer.java           #   area di visualizzazione pagina
 │       │   └── AppEvent/DocumentOpenedEvent/DocumentClosedEvent/PageChangedEvent/BookmarksChangedEvent
 │       └── features/                     # FEATURE (aggiunte senza toccare il nucleo)
 │           ├── pages/ThumbnailFeature.java + ThumbnailPanel.java       # card "Pagine"
-│           └── bookmarks/BookmarkFeature.java + BookmarkPanel.java       # card "Segnalibri" + toolbar + Ctrl+S
-├── test/pdfreader/       # ModelTest (modello PDF) + FeatureLoaderTest (plugin/ServiceLoader)
+│           ├── bookmarks/BookmarkFeature.java + BookmarkPanel.java     # card "Segnalibri" + toolbar + comando Ctrl+S
+│           └── settings/SettingsFeature.java + SettingsDialog.java       # menu "Impostazioni" + finestra preferenze (aspetto/comandi)
+├── test/pdfreader/       # ModelTest + FeatureLoaderTest + SettingsTest (plugin, settings, comandi)
 ├── installer/            # INSTALLER JAVA autocontenuto e indipendente dal programma
 │   ├── src/installer/     #   Main, Installer, Step, InstallContext, util/Io
 │   ├── src/installer/steps/  # passi: ResolveDependencies, Compile, Assemble, Launcher (via ServiceLoader)

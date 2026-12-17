@@ -13,6 +13,7 @@ import javax.swing.KeyStroke;
 import pdfreader.core.AppContext;
 import pdfreader.core.AppEvent;
 import pdfreader.core.BookmarksChangedEvent;
+import pdfreader.core.Command;
 import pdfreader.core.DocumentOpenedEvent;
 import pdfreader.core.Feature;
 import pdfreader.core.PageChangedEvent;
@@ -81,10 +82,10 @@ public class BookmarkFeature implements Feature {
     }
 
     @Override
-    public List<KeyBinding> keyBindings() {
-        return List.of(new KeyBinding(
-                KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK),
-                "saveBookmarks", saveAction));
+    public List<Command> commands() {
+        return List.of(new Command("saveBookmarks", "Salva i segnalibri nel PDF",
+                saveAction,
+                KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK)));
     }
 
     @Override

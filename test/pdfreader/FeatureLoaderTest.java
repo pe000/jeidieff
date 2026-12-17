@@ -9,10 +9,12 @@ import javax.swing.JComponent;
 import pdfreader.core.AppContext;
 import pdfreader.core.AppEvent;
 import pdfreader.core.BookmarkNode;
+import pdfreader.core.CommandRegistry;
 import pdfreader.core.EventBus;
 import pdfreader.core.Feature;
 import pdfreader.core.PageChangedEvent;
 import pdfreader.core.PdfDocumentModel;
+import pdfreader.core.Settings;
 
 /**
  * Test headless dell'architettura a plugin: verifica che le feature siano
@@ -25,6 +27,8 @@ public class FeatureLoaderTest {
     static class StubContext implements AppContext {
         final EventBus bus = new EventBus();
         final PdfDocumentModel model = new PdfDocumentModel();
+        final Settings settings = new Settings(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "stub-settings.properties"));
+        final CommandRegistry commands = new CommandRegistry(settings);
         int page = 0;
 
         @Override public PdfDocumentModel getModel() { return model; }
@@ -33,6 +37,9 @@ public class FeatureLoaderTest {
         @Override public int getCurrentPage() { return page; }
         @Override public File getCurrentFile() { return null; }
         @Override public void setStatus(String text) { }
+        @Override public Settings getSettings() { return settings; }
+        @Override public CommandRegistry getCommandRegistry() { return commands; }
+        @Override public java.awt.Window getRootWindow() { return null; }
     }
 
     public static void main(String[] args) {
@@ -43,7 +50,7 @@ public class FeatureLoaderTest {
         pdfreader.core.FeatureRegistry reg = new pdfreader.core.FeatureRegistry(ctx);
         reg.loadDefaults();
         java.util.List<Feature> features = reg.getFeatures();
-        check(features.size() == 2, "caricate 2 feature via ServiceLoader, trovate " + features.size());
+        check(features.size() == 3, "caricate 3 feature via ServiceLoader, trovate " + features.size());
         Set<String> ids = new HashSet<>();
         for (Feature f : features) {
             check(ids.add(f.id()), "id univoco: " + f.id());
@@ -53,17 +60,21 @@ public class FeatureLoaderTest {
             for (javax.swing.Action a : f.toolbarActions()) {
                 check(a != null, "toolbar action non nulla prima di createComponent: " + f.id());
             }
-            for (Feature.KeyBinding kb : f.keyBindings()) {
-                check(kb.action() != null, "keybinding non nulla prima di createComponent: " + f.id());
+            for (pdfreader.core.Command c : f.commands()) {
+                check(c.getAction() != null, "comando non nullo prima di createComponent: " + f.id());
             }
         }
-        check(ids.contains("pages") && ids.contains("bookmarks"), "presenti feature pages e bookmarks");
+        check(ids.contains("pages") && ids.contains("bookmarks") && ids.contains("settings"),
+                "presenti feature pages, bookmarks e settings");
 
-        // 2) il bookmark feature contribuisce toolbar + scorciatoia
+        // 2) le feature contribuiscono toolbar / menu / comandi
         for (Feature f : features) {
             if (f.id().equals("bookmarks")) {
                 check(f.toolbarActions().size() == 1, "bookmarks: 1 azione in toolbar");
-                check(f.keyBindings().size() == 1, "bookmarks: 1 scorciatoia (Ctrl+S)");
+                check(f.commands().size() == 1, "bookmarks: 1 comando (Ctrl+S)");
+            }
+            if (f.id().equals("settings")) {
+                check(f.menus().size() == 1, "settings: 1 menu nella menu bar");
             }
         }
 

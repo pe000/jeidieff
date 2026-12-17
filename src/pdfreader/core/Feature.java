@@ -3,13 +3,14 @@ package pdfreader.core;
 import java.util.List;
 import javax.swing.Action;
 import javax.swing.JComponent;
-import javax.swing.KeyStroke;
+import javax.swing.JMenu;
 
 /**
  * Contratto di una funzionalità dell'applicazione (plugin).
  *
  * Una feature vive nel pannello laterale (una "card" con il suo toggle) e può
- * opzionalmente contribuire azioni alla toolbar e scorciatoie da tastiera.
+ * opzionalmente contribuire azioni alla toolbar, menu alla menu bar e comandi
+ * con shortcut configurabili (modificabili dalle impostazioni).
  * Riceve gli eventi del bus tramite onEvent.
  *
  * Per aggiungere una nuova funzionalità basta creare una classe che implementa
@@ -32,20 +33,25 @@ public interface Feature {
         return List.of();
     }
 
-    /** Scorciatoie da tastiera registrate sul frame. */
-    default List<KeyBinding> keyBindings() {
+    /** Menu extra aggiunti alla menu bar del frame. */
+    default List<JMenu> menus() {
         return List.of();
     }
 
-    /** Chiamato quando la feature viene registrata. */
+    /**
+     * Comandi con shortcut: vengono registrati nel CommandRegistry, quindi
+     * compaiono nella barra dei menu/toolbar e sono modificabili dalle
+     * impostazioni (sezione Comandi).
+     */
+    default List<Command> commands() {
+        return List.of();
+    }
+
+    /** Chiamato quando la feature viene registrata (prima di menus/toolbar). */
     default void onRegister(AppContext context) {
     }
 
     /** Riceve tutti gli eventi pubblicati sul bus (iscrizione ad AppEvent). */
     default void onEvent(AppEvent event) {
-    }
-
-    /** Scorciatoia da tastiera: tasto + nome + azione. */
-    record KeyBinding(KeyStroke keyStroke, String name, Action action) {
     }
 }
