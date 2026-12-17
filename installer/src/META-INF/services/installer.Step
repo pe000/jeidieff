@@ -1,0 +1,4 @@
+installer.steps.ResolveDependenciesStep
+installer.steps.CompileStep
+installer.steps.AssembleStep
+installer.steps.LauncherStep

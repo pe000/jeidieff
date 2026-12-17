@@ -38,9 +38,38 @@ pdf-reader/
 │           ├── pages/ThumbnailFeature.java + ThumbnailPanel.java       # card "Pagine"
 │           └── bookmarks/BookmarkFeature.java + BookmarkPanel.java       # card "Segnalibri" + toolbar + Ctrl+S
 ├── test/pdfreader/       # ModelTest (modello PDF) + FeatureLoaderTest (plugin/ServiceLoader)
+├── installer/            # INSTALLER JAVA autocontenuto e indipendente dal programma
+│   ├── src/installer/     #   Main, Installer, Step, InstallContext, util/Io
+│   ├── src/installer/steps/  # passi: ResolveDependencies, Compile, Assemble, Launcher (via ServiceLoader)
+│   ├── src/META-INF/services/installer.Step   # registro degli step
+│   ├── test/installer/InstallerTest.java       # test end-to-end dell'installazione
+│   └── build.sh / run.sh / test.sh
 ├── build.sh / run.sh / test.sh
 └── README.md
 ```
+
+## Installer
+
+L'installer è un programma Java **separato e indipendente** (package `installer.*`,
+nessuna dipendenza dalle classi dell'applicazione): compila il progetto con il
+compilatore della JVM (`javax.tools`), risolve/decodifica/verifica le dipendenze,
+estrae tutte le cartelle del progetto in una directory di destinazione e genera
+i launcher `run.sh`/`run.bat`.
+
+```bash
+installer/build.sh                                  # compila solo l'installer
+installer/run.sh                                    # installa in dist/lettore-pdf/
+installer/run.sh --dest /percorso/installazione     # destinazione diversa
+installer/test.sh                                   # test end-to-end in dir temporanea
+# oppure a mano:
+java -cp installer/out installer.Main --project . --dest dist/lettore-pdf
+```
+
+È estensibile come il programma: gli **step** sono plugin caricati via
+`ServiceLoader` da `installer/src/META-INF/services/installer.Step`; per aggiungere
+un passo (es. "firma il pacchetto", "crea collegamento desktop") basta una nuova
+classe `Step` + una riga nel file services, senza toccare `Installer`.
+La classe main del launcher è configurabile con `--main-class`.
 
 ## Architettura estensibile (OOP)
 
