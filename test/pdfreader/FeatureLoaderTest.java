@@ -2,7 +2,7 @@ package pdfreader;
 
 import java.io.File;
 import java.util.HashSet;
-import java.util.ServiceLoader;
+
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JComponent;
@@ -36,21 +36,27 @@ public class FeatureLoaderTest {
     }
 
     public static void main(String[] args) {
-        // 1) ServiceLoader trova le feature dichiarate in META-INF/services
-        var loaded = ServiceLoader.load(Feature.class);
-        int count = 0;
-        Set<String> ids = new HashSet<>();
-        java.util.List<Feature> features = new java.util.ArrayList<>();
+        // 1) le feature si caricano via ServiceLoader tramite il registro,
+        //    che chiama onRegister PRIMA di toolbarActions/createComponent
+        //    (stesso ordine del costruttore di PdfReaderFrame)
         StubContext ctx = new StubContext();
-        for (Feature f : loaded) {
-            count++;
-            features.add(f);
+        pdfreader.core.FeatureRegistry reg = new pdfreader.core.FeatureRegistry(ctx);
+        reg.loadDefaults();
+        java.util.List<Feature> features = reg.getFeatures();
+        check(features.size() == 2, "caricate 2 feature via ServiceLoader, trovate " + features.size());
+        Set<String> ids = new HashSet<>();
+        for (Feature f : features) {
             check(ids.add(f.id()), "id univoco: " + f.id());
             check(f.title() != null && !f.title().isBlank(), "titolo non vuoto: " + f.id());
-            JComponent c = f.createComponent(ctx);
-            check(c != null, "componente creato per feature " + f.id());
+            // regression NPE: azioni e scorciatoie devono essere non nulle QUI,
+            // prima di createComponent (come fa buildToolbar nel frame)
+            for (javax.swing.Action a : f.toolbarActions()) {
+                check(a != null, "toolbar action non nulla prima di createComponent: " + f.id());
+            }
+            for (Feature.KeyBinding kb : f.keyBindings()) {
+                check(kb.action() != null, "keybinding non nulla prima di createComponent: " + f.id());
+            }
         }
-        check(count == 2, "caricate 2 feature via ServiceLoader, trovate " + count);
         check(ids.contains("pages") && ids.contains("bookmarks"), "presenti feature pages e bookmarks");
 
         // 2) il bookmark feature contribuisce toolbar + scorciatoia
@@ -59,6 +65,12 @@ public class FeatureLoaderTest {
                 check(f.toolbarActions().size() == 1, "bookmarks: 1 azione in toolbar");
                 check(f.keyBindings().size() == 1, "bookmarks: 1 scorciatoia (Ctrl+S)");
             }
+        }
+
+        // 3) i componenti si creano dopo (ordine del frame)
+        for (Feature f : features) {
+            JComponent c = f.createComponent(ctx);
+            check(c != null, "componente creato per feature " + f.id());
         }
 
         // 3) EventBus: listener su AppEvent riceve tutto, listener tipizzato solo il suo tipo

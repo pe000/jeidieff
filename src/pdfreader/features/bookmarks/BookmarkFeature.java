@@ -24,6 +24,7 @@ import pdfreader.core.PageChangedEvent;
  */
 public class BookmarkFeature implements Feature {
 
+    private AppContext context;
     private BookmarkPanel panel;
     private AbstractAction saveAction;
 
@@ -35,6 +36,25 @@ public class BookmarkFeature implements Feature {
     @Override
     public String title() {
         return "Segnalibri";
+    }
+
+    /**
+     * Chiamato dal registro PRIMA che il frame legga toolbarActions():
+     * qui vanno creati azioni e sottoscrizioni che non dipendono dal pannello.
+     */
+    @Override
+    public void onRegister(AppContext context) {
+        this.context = context;
+        saveAction = new AbstractAction("Salva segnalibri") {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                save();
+            }
+        };
+        saveAction.putValue(Action.SHORT_DESCRIPTION, "Salva i segnalibri nel file PDF (Ctrl+S)");
+        saveAction.setEnabled(false);
+        context.getEventBus().subscribe(BookmarksChangedEvent.class,
+                e -> saveAction.setEnabled(e.dirty()));
     }
 
     @Override
@@ -52,17 +72,6 @@ public class BookmarkFeature implements Feature {
                 context.getEventBus().publish(new BookmarksChangedEvent(true));
             }
         });
-
-        saveAction = new AbstractAction("Salva segnalibri") {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                save(context);
-            }
-        };
-        saveAction.putValue(Action.SHORT_DESCRIPTION, "Salva i segnalibri nel file PDF (Ctrl+S)");
-        saveAction.setEnabled(false);
-        context.getEventBus().subscribe(BookmarksChangedEvent.class,
-                e -> saveAction.setEnabled(e.dirty()));
         return panel;
     }
 
@@ -87,8 +96,8 @@ public class BookmarkFeature implements Feature {
         }
     }
 
-    private void save(AppContext context) {
-        if (!context.getModel().isOpen()) {
+    private void save() {
+        if (context == null || !context.getModel().isOpen()) {
             return;
         }
         int confirm = JOptionPane.showConfirmDialog(panel,
