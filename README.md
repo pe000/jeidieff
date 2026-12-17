@@ -17,24 +17,45 @@ Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Sh
 
 ```
 pdf-reader/
-├── lib/
-│   ├── jars/               # jar in base64 (file intero o parti in parts/) + SHA256SUMS
-│   ├── install-deps.sh     # decodifica i jar da lib/jars e verifica sha256 (fallback: download)
-│   └── download-deps.sh    # fallback: scarica i jar da Maven Central
-├── src/pdfreader/
-│   ├── Main.java               # entry point
-│   ├── PdfReaderFrame.java     # finestra principale: toolbar, split pane, navigazione, zoom
-│   ├── SidePanel.java          # pannello laterale con toggle Pagine / Segnalibri (CardLayout)
-│   ├── ThumbnailPanel.java     # miniature delle pagine
-│   ├── BookmarkPanel.java      # albero segnalibri + bottoni aggiungi/rinomina/elimina/riordina/vai-a
-│   ├── PageViewer.java         # area di visualizzazione pagina
-│   ├── PdfDocumentModel.java   # wrapper PDFBox: render pagine, lettura/scrittura outline
-│   └── BookmarkNode.java       # nodo del modello dei segnalibri
-├── test/pdfreader/ModelTest.java  # test headless del modello
-├── build.sh              # compila in out/
-├── run.sh                # avvia l'app (run.sh [file.pdf])
-└── test.sh               # compila ed esegue il test headless
+├── lib/                  # dipendenze (vedi Requisiti)
+├── src/
+│   ├── META-INF/services/pdfreader.core.Feature   # registro delle feature (ServiceLoader)
+│   └── pdfreader/
+│       ├── Main.java                     # entry point
+│       ├── core/                         # NUCLEO (stabile, non modificato dalle feature)
+│       │   ├── PdfReaderFrame.java        #   finestra: toolbar, split pane, navigazione, zoom, rotella, status bar
+│       │   ├── AppContext.java           #   interfaccia che le feature usano per parlare col nucleo (DIP)
+│       │   ├── Feature.java              #   contratto di una funzionalità (plugin)
+│       │   ├── FeatureRegistry.java      #   carica le feature via ServiceLoader e le iscrive al bus
+│       │   ├── EventBus.java             #   bus eventi type-safe (AppEvent e sottotipi)
+│       │   ├── SidePanel.java            #   pannello laterale dinamico: una card per feature
+│       │   ├── RenderService.java        #   render asincrono delle pagine (cancella il task precedente)
+│       │   ├── PdfDocumentModel.java     #   wrapper PDFBox: render pagine, lettura/scrittura outline
+│       │   ├── BookmarkNode.java         #   nodo del modello dei segnalibri
+│       │   ├── PageViewer.java           #   area di visualizzazione pagina
+│       │   └── AppEvent/DocumentOpenedEvent/DocumentClosedEvent/PageChangedEvent/BookmarksChangedEvent
+│       └── features/                     # FEATURE (aggiunte senza toccare il nucleo)
+│           ├── pages/ThumbnailFeature.java + ThumbnailPanel.java       # card "Pagine"
+│           └── bookmarks/BookmarkFeature.java + BookmarkPanel.java       # card "Segnalibri" + toolbar + Ctrl+S
+├── test/pdfreader/       # ModelTest (modello PDF) + FeatureLoaderTest (plugin/ServiceLoader)
+├── build.sh / run.sh / test.sh
+└── README.md
 ```
+
+## Architettura estensibile (OOP)
+
+Il nucleo (`core`) non conosce le singole funzionalità: comunica con loro solo
+tramite le interfacce `AppContext`, `Feature` e l'`EventBus` (Dependency Inversion).
+ Ogni funzionalità è una classe che implementa `Feature` e viene caricata
+automaticamente da `FeatureRegistry` tramite `ServiceLoader`
+(`META-INF/services/pdfreader.core.Feature`).
+
+**Per aggiungere una nuova funzionalità** (es. una card "Note" nel pannello
+laterale con un'azione in toolbar): basta creare `MiaFeature implements Feature`
+in `features/...` e aggiungere una riga nel file `META-INF/services`.
+Nessuna modifica al nucleo: Open/Closed Principle. La stessa feature può
+contribuire `toolbarActions()` e `keyBindings()` e reagire agli eventi
+(`DocumentOpenedEvent`, `PageChangedEvent`, ...) senza che il frame la conosca.
 
 ## Requisiti
 

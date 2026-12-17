@@ -1,0 +1,2 @@
+pdfreader.features.pages.ThumbnailFeature
+pdfreader.features.bookmarks.BookmarkFeature

@@ -1,5 +1,8 @@
 package pdfreader;
 
+import pdfreader.core.BookmarkNode;
+import pdfreader.core.PdfDocumentModel;
+
 import java.awt.image.BufferedImage;
 import java.io.File;
 import org.apache.pdfbox.pdmodel.PDDocument;
