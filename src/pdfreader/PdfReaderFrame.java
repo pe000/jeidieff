@@ -5,6 +5,8 @@ import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -17,6 +19,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextField;
@@ -124,6 +127,7 @@ public class PdfReaderFrame extends JFrame {
         saveBmBtn.addActionListener(e -> saveBookmarks());
         sidebarToggle.addActionListener(e -> setSidebarVisible(sidebarToggle.isSelected()));
 
+        installWheelScrolling();
         thumbnails.setPageSelectionListener(this::goToPage);
         bookmarksPanel.setBookmarkListener(new BookmarkPanel.BookmarkListener() {
             @Override
@@ -168,6 +172,39 @@ public class PdfReaderFrame extends JFrame {
                 goToPage(currentPage - 1);
             }
         });
+    }
+
+    // ------------------------------------------------------------------
+    // Scorrimento con la rotella del mouse
+    // ------------------------------------------------------------------
+
+    private void installWheelScrolling() {
+        // disattivo lo scrolling di default dello scroll pane: lo gestiamo noi
+        viewerScroll.setWheelScrollingEnabled(false);
+        MouseWheelListener wheel = this::handleWheel;
+        viewer.addMouseWheelListener(wheel);
+        viewerScroll.addMouseWheelListener(wheel);
+    }
+
+    private void handleWheel(MouseWheelEvent e) {
+        if (e.isControlDown()) {
+            // Ctrl + rotella: zoom avanti / indietro nella combo
+            int idx = zoomBox.getSelectedIndex();
+            int next = idx + (e.getWheelRotation() < 0 ? 1 : -1);
+            if (next >= 0 && next < zoomBox.getItemCount()) {
+                zoomBox.setSelectedIndex(next); // triggers renderCurrentPage()
+            }
+            e.consume();
+            return;
+        }
+        // Shift + rotella: scorrimento orizzontale, altrimenti verticale
+        JScrollBar bar = e.isShiftDown()
+                ? viewerScroll.getHorizontalScrollBar()
+                : viewerScroll.getVerticalScrollBar();
+        int amount = e.getWheelRotation() * bar.getUnitIncrement() * 3;
+        int max = Math.max(bar.getMinimum(), bar.getMaximum() - bar.getVisibleAmount());
+        bar.setValue(Math.max(bar.getMinimum(), Math.min(bar.getValue() + amount, max)));
+        e.consume();
     }
 
     // ------------------------------------------------------------------

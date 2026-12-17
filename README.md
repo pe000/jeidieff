@@ -11,6 +11,8 @@ Lettore PDF con interfaccia Swing semplice e pannello laterale a toggle con:
 
 Altro: apertura file (`Apri...` o `Ctrl+O`, oppure passandolo da riga di comando), navigazione pagine (`< Indietro` / `Avanti >`, campo pagina, `Pag`/`Ins pag`), zoom (`Adatta larghezza`, 50%–200%), toggle per nascondere/mostrare il pannello laterale, barra di stato con pagina corrente e stato delle modifiche ai segnalibri.
 
+Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Shift+rotella` = scroll orizzontale, `Ctrl+rotella` = zoom avanti/indietro.
+
 ## Struttura
 
 ```
