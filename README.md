@@ -44,12 +44,15 @@ pdf-reader/
 ## Compilazione e avvio
 
 ```bash
-./build.sh                 # compila in out/
+chmod +x build.sh run.sh test.sh lib/*.sh   # solo la prima volta (git non conserva il bit +x)
+./build.sh                 # compila in out/ (installa le dipendenze se mancano)
 ./run.sh                   # avvia senza file
 ./run.sh documento.pdf     # avvia aprendo un PDF
 # oppure manualmente:
 java -cp "out:lib/*" pdfreader.Main documento.pdf
 ```
+
+Se i permessi non sono impostati, usa `bash build.sh`, `bash run.sh`, `bash test.sh`.
 
 ## Test
 
