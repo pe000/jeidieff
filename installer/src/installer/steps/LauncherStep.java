@@ -44,6 +44,21 @@ public class LauncherStep implements Step {
                 + "cd /d \"%~dp0\"\r\n"
                 + "java -Xmx256m -cp \"classes;lib/*\" " + mainClass + " %*\r\n");
 
+        // file impostazioni.toml con i default, nella radice del programma installato
+        // (scritto a mano: l'installer non dipende dalle classi del programma)
+        Path toml = dest.resolve("impostazioni.toml");
+        if (!Files.exists(toml)) {
+            Io.writeString(toml,
+                    "# impostazioni lecteur-pdf\n"
+                    + "tema = \"classica\"\n"
+                    + "velocita_rotella = 3\n"
+                    + "scorrimento_continuo = true\n"
+                    + "cache_pagine_mb = 64\n"
+                    + "qualita_render = \"media\"\n"
+                    + "\n[shortcut]\n");
+            System.out.println("   Scritto " + toml.getFileName() + " (impostazioni di default)");
+        }
+
         System.out.println("   Scritti " + runSh.getFileName() + " e run.bat (main: " + mainClass + ")");
     }
 }
