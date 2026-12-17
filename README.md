@@ -65,6 +65,22 @@ installer/test.sh                                   # test end-to-end in dir tem
 java -cp installer/out installer.Main --project . --dest dist/lettore-pdf
 ```
 
+### Distribuire l'installer (installare l'installer che installa il programma)
+
+```bash
+installer/package.sh        # compila l'installer e crea dist/pdf-installer/
+                            # (+ dist/pdf-installer.zip se zip e' disponibile)
+```
+
+Il pacchetto `dist/pdf-installer/` è autocontenuto (jar eseguibile
+`pdf-installer.jar` + sorgenti/dipendenze del programma + `install.sh`):
+copialo dove vuoi e lancialo lì:
+
+```bash
+./install.sh /percorso/installazione     # installa il programma in una directory a scelta
+# poi: /percorso/installazione/run.sh [file.pdf]
+```
+
 È estensibile come il programma: gli **step** sono plugin caricati via
 `ServiceLoader` da `installer/src/META-INF/services/installer.Step`; per aggiungere
 un passo (es. "firma il pacchetto", "crea collegamento desktop") basta una nuova
