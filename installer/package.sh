@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
 
-./build.sh   # compila l'installer in installer/out/
+bash build.sh   # compila l'installer in installer/out/
 
 PKG="$ROOT/dist/pdf-installer"
 rm -rf "$ROOT/dist"

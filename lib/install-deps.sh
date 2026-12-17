@@ -25,7 +25,7 @@ if [ -f jars/SHA256SUMS ] && sha256sum -c jars/SHA256SUMS >/dev/null 2>&1; then
 elif [ -f jars/SHA256SUMS ]; then
   echo "ATTENZIONE: checksum non corrispondono, riscarico da Maven Central"
   rm -f *.jar
-  ./download-deps.sh || exit 1
+  bash download-deps.sh || exit 1
 fi
 
 ls *.jar >/dev/null 2>&1 && echo "Dipendenze pronte in lib/" || { echo "Nessun jar trovato"; exit 1; }

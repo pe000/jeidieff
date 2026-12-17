@@ -87,7 +87,7 @@ Il pacchetto `dist/pdf-installer/` è autocontenuto (jar eseguibile
 copialo dove vuoi e lancialo lì:
 
 ```bash
-./install.sh /percorso/installazione     # installa il programma in una directory a scelta
+bash install.sh /percorso/installazione     # installa il programma in una directory a scelta
 # poi: /percorso/installazione/run.sh [file.pdf]
 ```
 
@@ -120,20 +120,22 @@ contribuire `toolbarActions()` e `keyBindings()` e reagire agli eventi
 ## Compilazione e avvio
 
 ```bash
-chmod +x build.sh run.sh test.sh lib/*.sh   # solo la prima volta (git non conserva il bit +x)
-./build.sh                 # compila in out/ (installa le dipendenze se mancano)
-./run.sh                   # avvia senza file
-./run.sh documento.pdf     # avvia aprendo un PDF
+chmod +x build.sh run.sh test.sh lib/*.sh   # solo con git clone; con lo ZIP di GitHub basta "bash ..."
+bash build.sh              # compila in out/ (installa le dipendenze se mancano)
+bash run.sh                # avvia senza file
+bash run.sh documento.pdf # avvia aprendo un PDF
+# (./run.sh funziona solo se lo script ha il bit +x; gli script si chiamano tra loro
+#  con "bash", quindi basta lanciare il primo con "bash")
 # oppure manualmente:
 java -cp "out:lib/*" pdfreader.Main documento.pdf
 ```
 
-Se i permessi non sono impostati, usa `bash build.sh`, `bash run.sh`, `bash test.sh`.
+Se i permessi non sono impostati (es. dopo aver scaricato lo ZIP da GitHub), usa `bash build.sh`, `bash run.sh`, `bash test.sh`: gli script si chiamano tra loro con `bash`, quindi non serve il bit +x su nessuno.
 
 ## Test
 
 ```bash
-./test.sh
+bash test.sh
 ```
 
 Genera un PDF di prova di 10 pagine e verifica (in modalità headless): apertura, render delle pagine a scale diverse, creazione/rinominazione/riordino dei segnalibri, salvataggio su file e ricaricamento dell'outline con pagine e gerarchia intatte.
