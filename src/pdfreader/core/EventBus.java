@@ -35,7 +35,12 @@ public class EventBus {
         List<Listener<?>> list = listeners.get(type);
         if (list != null) {
             for (Listener<?> l : list) {
-                ((Listener<T>) l).handle(event);
+                try {
+                    ((Listener<T>) l).handle(event);
+                } catch (Throwable t) {
+                    // un listener che crasha non deve fermare gli altri né l'EDT
+                    System.err.println("Errore in un listener per " + type.getSimpleName() + ": " + t);
+                }
             }
         }
     }

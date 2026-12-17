@@ -2,7 +2,10 @@ package pdfreader.core;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseWheelEvent;
@@ -29,28 +32,36 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
- * Nucleo dell'applicazione: finestra con menu bar, toolbar di navigazione/zoom,
- * pannello laterale dinamico, barra di stato, event bus, registro comandi e
- * impostazioni (tema, velocità rotella, shortcut).
+ * Nucleo dell'applicazione: menu bar, toolbar (zoom/pannello), barra di
+ * navigazione IN FONDO alla finestra di lettura, area di lettura con doppia
+ * modalità (pagina singola / scorrimento continuo di default), event bus,
+ * registro comandi e impostazioni (impostazioni.toml nella radice programma).
  *
- * Non conosce le singole funzionalità: le carica dal FeatureRegistry
- * (ServiceLoader) e collega menu/toolbar/comandi/eventi tramite l'interfaccia
- * Feature. Nuove funzioni = nuove classi Feature, zero modifiche qui (OCP/DIP).
+ * Le classi UI pesanti (pannello continuo, viewer singolo, card delle feature)
+ * vengono istanziate in modo lazy, solo quando servono davvero.
+ * Le feature vengono caricate dal FeatureRegistry (ServiceLoader): nessuna
+ * modifica qui per aggiungerne di nuove (OCP/DIP).
  */
 public class PdfReaderFrame extends JFrame implements AppContext {
 
     private static final String ZOOM_FIT_WIDTH = "Adatta larghezza";
+    private static final int MAX_RENDER_PX = 3000; // cap per CPU/RAM deboli
 
     private final PdfDocumentModel model = new PdfDocumentModel();
     private final EventBus eventBus = new EventBus();
-    private final RenderService renderService = new RenderService();
     private final Settings settings = new Settings();
     private final CommandRegistry commandRegistry = new CommandRegistry(settings);
-    private final PageViewer viewer = new PageViewer();
-    private final JScrollPane viewerScroll = new JScrollPane(viewer);
+    private final PageCache pageCache = new PageCache(() -> (long) settings.getCachePagineMb() * 1024L * 1024L);
+    private final RenderService renderService = new RenderService(pageCache);
+    private final JScrollPane viewerScroll = new JScrollPane();
+
+    // istanziati lazy
+    private PageViewer singleViewer;
+    private ContinuousScrollPanel continuousPanel;
 
     private final JButton openBtn;
     private final JButton prevBtn = new JButton("< Indietro");
@@ -63,8 +74,10 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     private final JLabel statusLabel = new JLabel("Pronto");
 
     private JSplitPane splitPane;
+    private JPanel readingArea;
     private int currentPage = 0;
     private boolean bookmarksDirty = false;
+    private boolean continuousMode;
 
     public PdfReaderFrame() {
         super("Lettore PDF");
@@ -95,6 +108,10 @@ public class PdfReaderFrame extends JFrame implements AppContext {
             bookmarksDirty = e.dirty();
             updateUiState();
         });
+        eventBus.subscribe(SettingsChangedEvent.class, e -> setupView());
+
+        continuousMode = settings.isContinuousScroll();
+        setupView();
         Theme.byId(settings.getTheme()).apply(this);
         updateUiState();
     }
@@ -162,7 +179,7 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     }
 
     // ------------------------------------------------------------------
-    // AppContext: accesso delle feature al nucleo
+    // AppContext
     // ------------------------------------------------------------------
 
     @Override
@@ -184,7 +201,11 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         int clamped = Math.max(0, Math.min(pageIndex, count - 1));
         if (clamped != currentPage) {
             currentPage = clamped;
-            renderCurrentPage();
+            if (continuousMode && continuousPanel != null) {
+                continuousPanel.scrollToPage(clamped);
+            } else {
+                renderCurrentPage();
+            }
         }
         eventBus.publish(new PageChangedEvent(currentPage, count));
         updateUiState();
@@ -232,7 +253,6 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         file.addSeparator();
         file.add(new JMenuItem(commandRegistry.get("exit").getAction()));
         menuBar.add(file);
-        // menu contribuiti dalle feature (es. Impostazioni)
         for (Feature feature : registry.getFeatures()) {
             for (JMenu menu : feature.menus()) {
                 menuBar.add(menu);
@@ -246,17 +266,10 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         bar.setFloatable(false);
         bar.add(openBtn);
         bar.addSeparator();
-        bar.add(prevBtn);
-        bar.add(pageField);
-        bar.add(pageCountLabel);
-        bar.add(nextBtn);
-        bar.addSeparator();
         bar.add(new JLabel("Zoom: "));
         bar.add(zoomBox);
         bar.addSeparator();
         bar.add(sidebarToggle);
-
-        // contributi delle feature (azioni in toolbar)
         for (Feature feature : registry.getFeatures()) {
             if (!feature.toolbarActions().isEmpty()) {
                 bar.addSeparator();
@@ -272,7 +285,23 @@ public class PdfReaderFrame extends JFrame implements AppContext {
         SidePanel sidePanel = new SidePanel(registry.getFeatures(), this);
         splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidePanel, viewerScroll);
         splitPane.setDividerLocation(240);
-        getContentPane().add(splitPane, BorderLayout.CENTER);
+
+        // finestra di lettura: area centrale + barra di navigazione IN FONDO
+        readingArea = new JPanel(new BorderLayout());
+        readingArea.add(splitPane, BorderLayout.CENTER);
+        readingArea.add(buildNavigationBar(), BorderLayout.SOUTH);
+
+        getContentPane().add(readingArea, BorderLayout.CENTER);
+    }
+
+    /** Barra con Indietro / numero pagina / Avanti, in fondo alla finestra di lettura. */
+    private JPanel buildNavigationBar() {
+        JPanel nav = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
+        nav.add(prevBtn);
+        nav.add(pageField);
+        nav.add(pageCountLabel);
+        nav.add(nextBtn);
+        return nav;
     }
 
     private void buildStatusBar() {
@@ -291,8 +320,47 @@ public class PdfReaderFrame extends JFrame implements AppContext {
                 updateUiState();
             }
         });
-        zoomBox.addActionListener(e -> renderCurrentPage());
+        zoomBox.addActionListener(e -> onZoomChanged());
         sidebarToggle.addActionListener(e -> setSidebarVisible(sidebarToggle.isSelected()));
+        // ricalcola l'adatta-larghezza quando cambia la dimensione della vista
+        viewerScroll.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (continuousMode && isFitWidth()) {
+                    continuousPanel.setScale(currentScale());
+                }
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Vista: pagina singola o scorrimento continuo (lazy, da impostazioni)
+    // ------------------------------------------------------------------
+
+    private PageViewer getSingleViewer() {
+        if (singleViewer == null) {
+            singleViewer = new PageViewer();
+            installWheelScrollingOn(singleViewer);
+        }
+        return singleViewer;
+    }
+
+    private void setupView() {
+        boolean wantContinuous = settings.isContinuousScroll();
+        if (wantContinuous && continuousPanel == null) {
+            continuousPanel = new ContinuousScrollPanel(this); // istanziato solo se serve
+        }
+        if (!wantContinuous && singleViewer == null) {
+            getSingleViewer(); // lazy
+        }
+        continuousMode = wantContinuous;
+        if (continuousMode) {
+            viewerScroll.setViewportView(continuousPanel);
+            continuousPanel.setScale(currentScale());
+        } else {
+            viewerScroll.setViewportView(getSingleViewer());
+            renderCurrentPage();
+        }
     }
 
     // ------------------------------------------------------------------
@@ -301,14 +369,16 @@ public class PdfReaderFrame extends JFrame implements AppContext {
 
     private void installWheelScrolling() {
         viewerScroll.setWheelScrollingEnabled(false); // gestiamo noi la rotella
+        installWheelScrollingOn(viewerScroll);
+    }
+
+    private void installWheelScrollingOn(JComponent c) {
         MouseWheelListener wheel = this::handleWheel;
-        viewer.addMouseWheelListener(wheel);
-        viewerScroll.addMouseWheelListener(wheel);
+        c.addMouseWheelListener(wheel);
     }
 
     private void handleWheel(MouseWheelEvent e) {
         if (e.isControlDown()) {
-            // Ctrl + rotella: zoom avanti / indietro nella combo
             stepZoom(e.getWheelRotation() < 0 ? +1 : -1);
             e.consume();
             return;
@@ -334,7 +404,9 @@ public class PdfReaderFrame extends JFrame implements AppContext {
             bookmarksDirty = false;
             setTitle("Lettore PDF - " + file.getName());
             eventBus.publish(new DocumentOpenedEvent(model, file));
-            renderCurrentPage();
+            if (!continuousMode) {
+                renderCurrentPage();
+            }
             eventBus.publish(new PageChangedEvent(currentPage, model.getPageCount()));
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "Impossibile aprire il file:\n" + ex.getMessage(),
@@ -355,49 +427,76 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     // Navigazione e render
     // ------------------------------------------------------------------
 
+    private boolean isFitWidth() {
+        String zoom = (String) zoomBox.getSelectedItem();
+        return zoom == null || ZOOM_FIT_WIDTH.equals(zoom);
+    }
+
     private float currentScale() {
         String zoom = (String) zoomBox.getSelectedItem();
+        float scale;
         if (zoom == null || ZOOM_FIT_WIDTH.equals(zoom)) {
-            float pageWidth = model.getPageSize(currentPage).getWidth();
-            int viewportWidth = Math.max(200, viewerScroll.getViewport().getWidth() - 30);
-            return pageWidth > 0 ? viewportWidth / pageWidth : 1.0f;
+            float pageWidth = model.isOpen() ? model.getPageSize(currentPage).getWidth() : 595f;
+            int viewportWidth = Math.max(200, viewerScroll.getViewport().getWidth() - 40);
+            scale = pageWidth > 0 ? viewportWidth / pageWidth : 1.0f;
+        } else {
+            try {
+                scale = Float.parseFloat(zoom.replace("%", "")) / 100f;
+            } catch (NumberFormatException e) {
+                scale = 1.0f;
+            }
         }
-        try {
-            return Float.parseFloat(zoom.replace("%", "")) / 100f;
-        } catch (NumberFormatException e) {
-            return 1.0f;
+        // cap di qualità (impostazione performance) e cap pixel: protects CPU/RAM deboli
+        scale = Math.min(scale, settings.maxRenderScale());
+        if (model.isOpen()) {
+            float pageWidth = model.getPageSize(currentPage).getWidth();
+            if (pageWidth * scale > MAX_RENDER_PX) {
+                scale = MAX_RENDER_PX / pageWidth;
+            }
+        }
+        return scale;
+    }
+
+    private void onZoomChanged() {
+        if (continuousMode && continuousPanel != null) {
+            continuousPanel.setScale(currentScale());
+        } else {
+            renderCurrentPage();
         }
     }
 
     private void renderCurrentPage() {
         if (!model.isOpen()) {
-            viewer.showMessage("Apri un file PDF (Ctrl+O)");
+            getSingleViewer().showMessage("Apri un file PDF (Ctrl+O)");
             return;
         }
         setStatus("Render pagina " + (currentPage + 1) + "...");
         renderService.render(model, currentPage, currentScale(),
                 img -> {
-                    viewer.setImage(img);
+                    getSingleViewer().setImage(img);
                     updateUiState();
                 },
-                err -> viewer.showMessage("Errore di render: " + err.getMessage()));
+                err -> {
+                    System.err.println("Errore render: " + err);
+                    getSingleViewer().showMessage("Errore di render: " + err.getMessage());
+                });
     }
 
     private void setSidebarVisible(boolean visible) {
         if (visible) {
             if (splitPane.getParent() == null) {
-                getContentPane().remove(viewerScroll);
+                readingArea.remove(viewerScroll);
+                readingArea.add(splitPane, BorderLayout.CENTER);
                 splitPane.setRightComponent(viewerScroll);
-                getContentPane().add(splitPane, BorderLayout.CENTER);
             }
         } else {
             if (splitPane.getParent() != null) {
-                getContentPane().remove(splitPane);
-                getContentPane().add(viewerScroll, BorderLayout.CENTER);
+                readingArea.remove(splitPane);
+                readingArea.add(viewerScroll, BorderLayout.CENTER);
             }
         }
-        getContentPane().revalidate();
-        getContentPane().repaint();
+        readingArea.revalidate();
+        readingArea.repaint();
     }
 
     private void updateUiState() {
@@ -427,6 +526,7 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     @Override
     public void dispose() {
         eventBus.publish(new DocumentClosedEvent());
+        renderService.shutdown();
         model.close();
         super.dispose();
     }

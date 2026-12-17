@@ -30,10 +30,13 @@ public class ThumbnailFeature implements Feature {
         panel = new ThumbnailPanel();
         panel.setPageSelectionListener(context::goToPage);
         panel.rebuild(context.getModel());
+        panel.setSelectedPage(context.getCurrentPage());
         context.getEventBus().subscribe(DocumentOpenedEvent.class,
                 e -> panel.rebuild(e.model()));
         context.getEventBus().subscribe(PageChangedEvent.class,
                 e -> panel.setSelectedPage(e.pageIndex()));
+        context.getEventBus().subscribe(pdfreader.core.DocumentClosedEvent.class,
+                e -> panel.shutdown());
         return panel;
     }
 

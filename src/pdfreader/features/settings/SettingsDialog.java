@@ -41,6 +41,7 @@ public class SettingsDialog extends JDialog {
 
     private static final String CARD_ASPECT = "aspetto";
     private static final String CARD_COMMANDS = "comandi";
+    private static final String CARD_PERFORMANCE = "performance";
 
     private final AppContext context;
     private final CardLayout cards = new CardLayout();
@@ -57,9 +58,11 @@ public class SettingsDialog extends JDialog {
         ButtonGroup group = new ButtonGroup();
         addSectionButton(side, group, "Aspetto", CARD_ASPECT, true);
         addSectionButton(side, group, "Comandi", CARD_COMMANDS, false);
+        addSectionButton(side, group, "Performance", CARD_PERFORMANCE, false);
 
         cardPanel.add(new AspectPanel(context), CARD_ASPECT);
         cardPanel.add(new CommandsPanel(context), CARD_COMMANDS);
+        cardPanel.add(new PerformancePanel(context), CARD_PERFORMANCE);
 
         add(side, BorderLayout.WEST);
         add(cardPanel, BorderLayout.CENTER);
@@ -110,6 +113,59 @@ public class SettingsDialog extends JDialog {
             preview.add(new JButton("Pulsante"));
             preview.add(new javax.swing.JCheckBox("opzione"));
             add(preview, BorderLayout.CENTER);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Sezione Performance
+    // ------------------------------------------------------------------
+
+    static class PerformancePanel extends JPanel {
+        PerformancePanel(AppContext context) {
+            super(new BorderLayout(8, 8));
+            setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+            Settings settings = context.getSettings();
+
+            JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 8, 8));
+
+            // RAM massima per la cache delle pagine renderizzate
+            form.add(new JLabel("RAM max cache pagine (MB):"));
+            JSpinner cache = new JSpinner(new SpinnerNumberModel(
+                    settings.getCachePagineMb(), Settings.MIN_CACHE_MB, Settings.MAX_CACHE_MB, 16));
+            cache.addChangeListener(e -> {
+                settings.setCachePagineMb((Integer) cache.getValue());
+                settings.save();
+                context.getEventBus().publish(new pdfreader.core.SettingsChangedEvent());
+            });
+            form.add(cache);
+
+            // qualità di render (cap della scala: aiuta CPU/RAM deboli)
+            form.add(new JLabel("Qualità di render:"));
+            JComboBox<String> quality = new JComboBox<>(new String[]{"bassa", "media", "alta"});
+            quality.setSelectedItem(settings.getQualitaRender());
+            quality.addActionListener(e -> {
+                settings.setQualitaRender((String) quality.getSelectedItem());
+                settings.save();
+                context.getEventBus().publish(new pdfreader.core.SettingsChangedEvent());
+            });
+            form.add(quality);
+
+            // modalità scorrimento continuo (default) o pagina singola
+            form.add(new JLabel("Scorrimento continuo (di default):"));
+            javax.swing.JCheckBox continuous = new javax.swing.JCheckBox();
+            continuous.setSelected(settings.isContinuousScroll());
+            continuous.addActionListener(e -> {
+                settings.setContinuousScroll(continuous.isSelected());
+                settings.save();
+                context.getEventBus().publish(new pdfreader.core.SettingsChangedEvent());
+            });
+            form.add(continuous);
+
+            add(form, BorderLayout.NORTH);
+            add(new JLabel("<html><body style='width:420px'>Queste impostazioni riducono l'uso di CPU e RAM: "
+                    + "la cache limita la memoria per le pagine renderizzate, la qualità di render limita la "
+                    + "risoluzione massima, lo scorrimento continuo renderizza solo le pagine visibili.</body></html>"),
+                    BorderLayout.CENTER);
         }
     }
 

@@ -8,4 +8,5 @@ javac -encoding UTF-8 -cp "lib/*:out" -d out-test $(find test -name "*.java") ||
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.ModelTest || exit 1
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.FeatureLoaderTest || exit 1
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.SettingsTest || exit 1
+java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.PerformanceTest || exit 1
 bash installer/test.sh
