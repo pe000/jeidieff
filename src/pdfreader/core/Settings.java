@@ -138,7 +138,8 @@ public class Settings {
         } catch (Exception e) {
             return;
         }
-        theme = Toml.getString(m, "tema", theme);
+        // byId normalizza: qualsiasi valore non valido torna al tema di default
+        theme = Theme.byId(Toml.getString(m, "tema", theme)).id();
         setWheelSpeed(Toml.getInt(m, "velocita_rotella", wheelSpeed));
         continuousScroll = Toml.getBool(m, "scorrimento_continuo", continuousScroll);
         setCachePagineMb(Toml.getInt(m, "cache_pagine_mb", cacheMb));

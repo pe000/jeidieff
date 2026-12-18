@@ -33,6 +33,9 @@ public class SidePanel extends JPanel {
         JPanel toggleBar = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 4));
         ButtonGroup group = new ButtonGroup();
         for (Feature feature : featureList) {
+            if (!feature.hasSideCard()) {
+                continue; // niente card/toggle nel pannello laterale (es. impostazioni: solo menu)
+            }
             features.put(feature.id(), feature);
             JToggleButton toggle = new JToggleButton(feature.title());
             toggle.addActionListener(e -> showCard(feature.id()));
@@ -50,6 +53,16 @@ public class SidePanel extends JPanel {
         }
         add(toggleBar, BorderLayout.NORTH);
         add(cardPanel, BorderLayout.CENTER);
+    }
+
+    /** Id delle card presenti nel pannello laterale (solo feature con hasSideCard). */
+    public java.util.Set<String> getCardIds() {
+        return java.util.Set.copyOf(features.keySet());
+    }
+
+    /** Quante card sono state istanziate finora (lazy: cresce solo quando serve). */
+    public int createdCardCount() {
+        return created.size();
     }
 
     public void showCard(String featureId) {

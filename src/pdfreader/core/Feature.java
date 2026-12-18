@@ -25,8 +25,23 @@ public interface Feature {
     /** Etichetta del toggle nel pannello laterale (es. "Pagine"). */
     String title();
 
-    /** Crea il componente Swing mostrato nella card del pannello laterale. */
-    JComponent createComponent(AppContext context);
+    /**
+     * Se true (default) la feature ha una card nel pannello laterale con toggle.
+     * Se false è solo "headless" nel pannello: niente card, niente toggle
+     * (es. feature che vive solo nel menu bar, come le impostazioni).
+     */
+    default boolean hasSideCard() {
+        return true;
+    }
+
+    /**
+     * Crea il componente Swing mostrato nella card del pannello laterale.
+     * Viene chiamato (lazy) solo se hasSideCard() è true; può restituire null
+     * altrimenti.
+     */
+    default JComponent createComponent(AppContext context) {
+        return null;
+    }
 
     /** Azioni extra aggiunte alla toolbar del frame, nell'ordine della lista. */
     default List<Action> toolbarActions() {

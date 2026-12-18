@@ -2,8 +2,8 @@
 
 Lettore PDF con interfaccia Swing semplice e pannello laterale a toggle con:
 
-- **Pagine** — miniature di tutte le pagine (renderizzate in background); click su una miniatura per saltare alla pagina, con evidenziazione della pagina corrente.
-- **Segnalibri** — albero dei segnalibri del PDF con possibility di:
+- **Pagine** — miniature di tutte le pagine (renderizzate lazy solo quando visibili); click su una miniatura per saltare alla pagina, con evidenziazione della pagina corrente.
+- **Segnalibri** (indice) — albero dei segnalibri del PDF con possibility di:
   - **creare** un segnalibro alla pagina corrente (`Aggiungi`, annidabile sotto il nodo selezionato)
   - **rinominarlo**, **eliminarlo**, **riordinarlo** (Su/Giù)
   - **saltare alla pagina** collegata (doppio click o pulsante `Vai a`)
@@ -15,7 +15,7 @@ Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Sh
 
 **Scorrimento continuo di default**: le pagine scorrono in una colonna unica e vengono renderizzate in modo lazy solo quando entrano nel viewport (cache LRU con budget di RAM). I bottoni **< Indietro / Avanti >** stanno **in fondo alla finestra di lettura** (barra inferiore), non in alto.
 
-**Menu bar e impostazioni**: menu `File` (Apri…, Esci) e menu `Impostazioni` → `Preferenze…`, che apre una finestra divisa in sezioni con bottoni laterali:
+**Menu bar e impostazioni**: menu `File` (Apri…, Esci) e menu **`Impostazioni` → `Preferenze…`** (unico punto di accesso alle impostazioni, solo da menu a tendina — il pannello laterale resta dedicato a Pagine e Segnalibri). La finestra delle preferenze è divisa in sezioni con bottoni laterali:
 - **Aspetto** — tema dell'interfaccia Swing: *Swing default (classica)*, *Scura*, *Bianca*; in ogni variante i colori del testo sono accoppiati allo sfondo per restare leggibili. Anteprima in tempo reale.
 - **Comandi** — tabella di tutti i comandi con le shortcut attuali, pannello di modifica con **registrazione da tastiera** (tasto "Registra…", poi premi la combinazione; `ESC` annulla), controllo dei conflitti, ripristino dei default; e **velocità di scorrimento della rotella** (1–10).
 - **Performance** — RAM massima della cache pagine (16–512 MB), qualità di render (bassa/media/alta → limita la risoluzione massima), scorrimento continuo on/off.
@@ -51,8 +51,8 @@ pdf-reader/
 │       └── features/                     # FEATURE (aggiunte senza toccare il nucleo)
 │           ├── pages/ThumbnailFeature.java + ThumbnailPanel.java       # card "Pagine"
 │           ├── bookmarks/BookmarkFeature.java + BookmarkPanel.java     # card "Segnalibri" + toolbar + comando Ctrl+S
-│           └── settings/SettingsFeature.java + SettingsDialog.java       # menu "Impostazioni" + finestra preferenze (aspetto/comandi)
-├── test/pdfreader/       # ModelTest + FeatureLoaderTest + SettingsTest (plugin, settings, comandi)
+│           └── settings/SettingsFeature.java + SettingsDialog.java       # SOLO menu "Impostazioni" (niente card laterale) + finestra preferenze
+├── test/pdfreader/       # ModelTest, FeatureLoaderTest, SettingsTest, PerformanceTest, ReliabilityTest
 ├── installer/            # INSTALLER JAVA autocontenuto e indipendente dal programma
 │   ├── src/installer/     #   Main, Installer, Step, InstallContext, util/Io
 │   ├── src/installer/steps/  # passi: ResolveDependencies, Compile, Assemble, Launcher (via ServiceLoader)

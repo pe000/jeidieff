@@ -75,13 +75,20 @@ public class FeatureLoaderTest {
             }
             if (f.id().equals("settings")) {
                 check(f.menus().size() == 1, "settings: 1 menu nella menu bar");
+                check(!f.hasSideCard(), "settings: niente card nel pannello laterale");
+            } else {
+                check(f.hasSideCard(), "feature " + f.id() + " ha la card laterale");
             }
         }
 
-        // 3) i componenti si creano dopo (ordine del frame)
+        // 3) i componenti si creano dopo (ordine del frame), solo per le card laterali
         for (Feature f : features) {
-            JComponent c = f.createComponent(ctx);
-            check(c != null, "componente creato per feature " + f.id());
+            if (f.hasSideCard()) {
+                JComponent c = f.createComponent(ctx);
+                check(c != null, "componente creato per feature " + f.id());
+            } else {
+                check(f.createComponent(ctx) == null, "feature menu-only non crea componenti laterali: " + f.id());
+            }
         }
 
         // 4) regressione NPE lazy: gli eventi possono arrivare PRIMA di createComponent

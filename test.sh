@@ -9,4 +9,5 @@ java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.ModelTest || ex
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.FeatureLoaderTest || exit 1
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.SettingsTest || exit 1
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.PerformanceTest || exit 1
+java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.ReliabilityTest || exit 1
 bash installer/test.sh
