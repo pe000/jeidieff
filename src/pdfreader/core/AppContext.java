@@ -27,7 +27,7 @@ public interface AppContext {
     /** Imposta il testo della barra di stato. */
     void setStatus(String text);
 
-    /** Impostazioni persistenti (tema, rotella, shortcut). */
+    /** Impostazioni persistenti (rotella, scorrimento, performance, shortcut). */
     Settings getSettings();
 
     /** Registro dei comandi con shortcut configurabili. */

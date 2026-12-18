@@ -25,7 +25,7 @@ public class SettingsTest {
         Path tmp = Files.createTempDirectory("settings-test");
         Path file = tmp.resolve(Settings.FILE_NAME); // impostazioni.toml
 
-        // 1) default: scorrimento continuo attivo, tema classico, file TOML
+        // 1) default: scorrimento continuo attivo, file TOML
         Settings s = new Settings(file);
         check(s.getFile().getFileName().toString().equals("impostazioni.toml"), "file = impostazioni.toml");
         check(s.isContinuousScroll(), "scorrimento continuo di default = true");
