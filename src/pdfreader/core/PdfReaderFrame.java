@@ -49,7 +49,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 public class PdfReaderFrame extends JFrame implements AppContext {
 
     private static final String ZOOM_FIT_WIDTH = "Adatta larghezza";
-    private static final int MAX_RENDER_PX = 3000; // cap per CPU/RAM deboli
+    private static final int MAX_RENDER_PX = 2048; // cap per CPU/RAM deboli
 
     private final PdfDocumentModel model = new PdfDocumentModel();
     private final EventBus eventBus = new EventBus();
@@ -526,7 +526,7 @@ public class PdfReaderFrame extends JFrame implements AppContext {
     @Override
     public void dispose() {
         eventBus.publish(new DocumentClosedEvent());
-        renderService.shutdown();
+        Renderers.shutdown();
         model.close();
         super.dispose();
     }

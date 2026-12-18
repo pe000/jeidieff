@@ -90,6 +90,9 @@ public class BookmarkFeature implements Feature {
 
     @Override
     public void onEvent(AppEvent event) {
+        if (panel == null) {
+            return; // pannello lazy non ancora creato: createComponent fara' il sync iniziale
+        }
         if (event instanceof DocumentOpenedEvent e) {
             panel.setModel(e.model(), 0);
         } else if (event instanceof PageChangedEvent e) {

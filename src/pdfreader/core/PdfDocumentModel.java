@@ -49,6 +49,9 @@ public class PdfDocumentModel implements AutoCloseable {
         byte[] bytes = java.nio.file.Files.readAllBytes(f.toPath());
         this.document = Loader.loadPDF(bytes);
         this.renderer = new PDFRenderer(document);
+        // subsampling: le immagini incorporate vengono decodificate a
+        // risoluzione ridotta -> poca RAM anche con PDF pieni di foto
+        this.renderer.setSubsamplingAllowed(true);
         root.mutableChildren().clear();
         loadOutline();
     }

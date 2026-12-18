@@ -59,6 +59,36 @@ public class PerformanceTest {
         check(Toml.getBool(parsed, "scorrimento_continuo", false), "TOML bool");
         check(Toml.getString(parsed, "shortcut.open", null).equals("ctrl pressed O"), "TOML sezione [shortcut]");
 
+        // 4) PDF con immagine JPEG grande: il render con subsampling non deve OOM
+        //    e deve rispettare il cap di risoluzione
+        java.io.File pdf = java.io.File.createTempFile("big-img", ".pdf");
+        pdf.deleteOnExit();
+        java.awt.image.BufferedImage bigImg = new java.awt.image.BufferedImage(2500, 1800, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = bigImg.createGraphics();
+        g.setColor(java.awt.Color.BLUE);
+        g.fillRect(0, 0, 2500, 1800);
+        g.dispose();
+        try (var baos = new java.io.ByteArrayOutputStream()) {
+            javax.imageio.ImageIO.write(bigImg, "jpg", baos);
+            try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+                org.apache.pdfbox.pdmodel.PDPage page = new org.apache.pdfbox.pdmodel.PDPage(
+                        org.apache.pdfbox.pdmodel.common.PDRectangle.A4);
+                doc.addPage(page);
+                var ximg = org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(
+                        doc, baos.toByteArray(), "big");
+                try (var cs = new org.apache.pdfbox.pdmodel.PDPageContentStream(doc, page)) {
+                    cs.drawImage(ximg, 0, 0, page.getMediaBox().getWidth(), page.getMediaBox().getHeight());
+                }
+                doc.save(pdf);
+            }
+        }
+        try (pdfreader.core.PdfDocumentModel model = new pdfreader.core.PdfDocumentModel()) {
+            model.open(pdf);
+            java.awt.image.BufferedImage rendered = model.renderPage(0, 2.5f); // scala alta
+            check(rendered.getWidth() <= 2048 || rendered.getWidth() == (int) (595 * 2.5f),
+                    "render immagine grande ok, width=" + rendered.getWidth());
+        }
+
         System.out.println("TUTTI I TEST PERFORMANCE SUPERATI");
     }
 

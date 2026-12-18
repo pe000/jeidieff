@@ -8,8 +8,8 @@ import java.awt.event.ActionEvent;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -36,7 +36,7 @@ public class ContinuousScrollPanel extends JPanel {
     private final AppContext context;
     private final PageCache cache;
     private final Map<Integer, PageCell> cells = new LinkedHashMap<>();
-    private final ExecutorService executor;
+    private final Set<Integer> pending = new HashSet<>();
     private final AtomicInteger epoch = new AtomicInteger();
     private volatile float scale = 1.0f;
     private Timer debounce;
@@ -46,11 +46,6 @@ public class ContinuousScrollPanel extends JPanel {
         setLayout(new javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS));
         setBackground(new Color(0x80, 0x80, 0x80));
         this.cache = new PageCache(() -> (long) context.getSettings().getCachePagineMb() * 1024L * 1024L);
-        this.executor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "render-continuo");
-            t.setDaemon(true);
-            return t;
-        });
         context.getEventBus().subscribe(DocumentOpenedEvent.class, e -> rebuild());
         context.getEventBus().subscribe(DocumentClosedEvent.class, e -> shutdown());
         addAncestorListener(new AncestorListener() {
@@ -88,6 +83,7 @@ public class ContinuousScrollPanel extends JPanel {
     public final void rebuild() {
         int ep = epoch.incrementAndGet();
         cells.clear();
+        pending.clear();
         removeAll();
         PdfDocumentModel model = context.getModel();
         if (!model.isOpen()) {
@@ -155,7 +151,9 @@ public class ContinuousScrollPanel extends JPanel {
         int from = Math.max(0, first - MARGIN_PAGES);
         int to = Math.min(cells.size() - 1, last + MARGIN_PAGES);
         for (int i = from; i <= to; i++) {
-            submitRender(i, ep);
+            if (pending.add(i)) {
+                submitRender(i, ep);
+            }
         }
     }
 
@@ -164,13 +162,13 @@ public class ContinuousScrollPanel extends JPanel {
         if (cell == null || cell.hasImage()) {
             return;
         }
-        executor.submit(() -> {
+        Renderers.shared().submit(() -> {
             try {
                 PdfDocumentModel model = context.getModel();
                 String key = page + "@" + scale;
                 BufferedImage img = cache.get(key);
                 if (img == null) {
-                    img = model.renderPage(page, scale);
+                    img = Renderers.renderWithFallback(model, page, scale);
                     cache.put(key, img);
                 }
                 final BufferedImage result = img;
@@ -179,14 +177,20 @@ public class ContinuousScrollPanel extends JPanel {
                         cell.setImage(result);
                     }
                 });
+            } catch (OutOfMemoryError oom) {
+                cache.clear();
+                System.gc();
+                System.err.println("OOM su pagina " + (page + 1) + ": cache svuotata");
             } catch (Throwable t) {
                 System.err.println("Render pagina " + (page + 1) + " fallito: " + t);
+            } finally {
+                pending.remove(page);
             }
         });
     }
 
     public void shutdown() {
-        executor.shutdownNow();
+        Renderers.shutdown();
     }
 
     /** Cella di una pagina: placeholder con dimensione fissa + immagine lazy. */

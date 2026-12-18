@@ -10,8 +10,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -48,7 +46,6 @@ public class ThumbnailPanel extends JPanel {
     private final Set<Integer> loaded = new HashSet<>();
     private final Set<Integer> pending = new HashSet<>();
     private final AtomicInteger epoch = new AtomicInteger();
-    private ExecutorService loader;
     private Timer debounce;
     private PageSelectionListener listener;
     private int selectedPage = -1;
@@ -88,13 +85,6 @@ public class ThumbnailPanel extends JPanel {
             return;
         }
         hint.setVisible(false);
-        if (loader == null) {
-            loader = Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "render-miniature");
-                t.setDaemon(true);
-                return t;
-            });
-        }
         for (int i = 0; i < model.getPageCount(); i++) {
             final int pageIndex = i;
             JButton btn = new JButton("Pagina " + (i + 1));
@@ -172,11 +162,11 @@ public class ThumbnailPanel extends JPanel {
 
     private void submitThumb(int pageIndex, int ep) {
         final PdfDocumentModel m = model;
-        loader.submit(() -> {
+        pdfreader.core.Renderers.shared().submit(() -> {
             try {
                 float pageWidth = m.getPageSize(pageIndex).getWidth();
                 float scale = pageWidth > 0 ? THUMB_WIDTH / pageWidth : 0.15f;
-                BufferedImage img = m.renderPage(pageIndex, scale);
+                BufferedImage img = pdfreader.core.Renderers.renderWithFallback(m, pageIndex, scale);
                 SwingUtilities.invokeLater(() -> {
                     pending.remove(pageIndex);
                     if (ep != epoch.get() || pageIndex >= thumbButtons.size()) {
@@ -191,9 +181,13 @@ public class ThumbnailPanel extends JPanel {
                     listPanel.revalidate();
                     setSelectedPage(selectedPage);
                 });
+            } catch (OutOfMemoryError oom) {
+                System.gc();
+                System.err.println("OOM su miniatura " + (pageIndex + 1));
             } catch (Throwable t) {
-                pending.remove(pageIndex);
                 System.err.println("Miniatura pagina " + (pageIndex + 1) + " fallita: " + t);
+            } finally {
+                pending.remove(pageIndex);
             }
         });
     }
@@ -220,9 +214,6 @@ public class ThumbnailPanel extends JPanel {
     }
 
     public void shutdown() {
-        if (loader != null) {
-            loader.shutdownNow();
-            loader = null;
-        }
+        pdfreader.core.Renderers.shutdown();
     }
 }

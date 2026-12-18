@@ -32,7 +32,7 @@ public class LauncherStep implements Step {
         Io.writeString(runSh, "#!/bin/bash\n"
                 + "# Avvia l'applicazione installata\n"
                 + "cd \"$(dirname \"$0\")\"\n"
-                + "exec java -Xmx256m -cp \"classes:lib/*\" " + mainClass + " \"$@\"\n");
+                + "exec java -Xmx512m -cp \"classes:lib/*\" " + mainClass + " \"$@\"\n");
         try {
             Files.setPosixFilePermissions(runSh, PosixFilePermissions.fromString("rwxr-xr-x"));
         } catch (UnsupportedOperationException ignored) {
@@ -42,7 +42,7 @@ public class LauncherStep implements Step {
         Io.writeString(dest.resolve("run.bat"),
                 "@echo off\r\n"
                 + "cd /d \"%~dp0\"\r\n"
-                + "java -Xmx256m -cp \"classes;lib/*\" " + mainClass + " %*\r\n");
+                + "java -Xmx512m -cp \"classes;lib/*\" " + mainClass + " %*\r\n");
 
         // file impostazioni.toml con i default, nella radice del programma installato
         // (scritto a mano: l'installer non dipende dalle classi del programma)

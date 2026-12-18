@@ -84,6 +84,16 @@ public class FeatureLoaderTest {
             check(c != null, "componente creato per feature " + f.id());
         }
 
+        // 4) regressione NPE lazy: gli eventi possono arrivare PRIMA di createComponent
+        StubContext ctx3 = new StubContext();
+        pdfreader.core.FeatureRegistry reg3 = new pdfreader.core.FeatureRegistry(ctx3);
+        reg3.loadDefaults();
+        for (Feature f : reg3.getFeatures()) {
+            f.onEvent(new pdfreader.core.DocumentOpenedEvent(ctx3.getModel(), null));
+            f.onEvent(new PageChangedEvent(0, 0));
+        }
+        check(true, "onEvent prima di createComponent non lancia eccezioni (lazy safe)");
+
         // 3) EventBus: listener su AppEvent riceve tutto, listener tipizzato solo il suo tipo
         EventBus bus = new EventBus();
         AtomicInteger all = new AtomicInteger();

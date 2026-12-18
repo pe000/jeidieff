@@ -13,6 +13,8 @@ import java.util.function.LongSupplier;
  */
 public class PageCache {
 
+    private static final int MAX_ENTRIES = 12; // limite di pagine in cache oltre il budget byte
+
     private final LongSupplier maxBytes;
     private final Map<String, BufferedImage> map = new LinkedHashMap<>(16, 0.75f, true);
     private long bytes;
@@ -40,7 +42,7 @@ public class PageCache {
     private void evict() {
         long max = maxBytes.getAsLong();
         var it = map.entrySet().iterator();
-        while (bytes > max && map.size() > 1 && it.hasNext()) {
+        while ((bytes > max || map.size() >= MAX_ENTRIES) && map.size() > 1 && it.hasNext()) {
             var e = it.next();
             bytes -= sizeOf(e.getValue());
             it.remove();
