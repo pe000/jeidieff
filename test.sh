@@ -11,4 +11,5 @@ java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.SettingsTest ||
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.PerformanceTest || exit 1
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.ReliabilityTest || exit 1
 java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.ScrollBehaviorTest || exit 1
+java -Djava.awt.headless=true -cp "out-test:out:lib/*" pdfreader.SettingsApplyTest || exit 1
 bash installer/test.sh

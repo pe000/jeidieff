@@ -19,7 +19,7 @@ Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Sh
 - **Comandi** — tabella di tutti i comandi con le shortcut attuali, pannello di modifica con **registrazione da tastiera** (tasto "Registra…", poi premi la combinazione; `ESC` annulla), controllo dei conflitti, ripristino dei default; e **velocità di scorrimento della rotella** (1–10).
 - **Performance** — RAM massima della cache pagine (16–512 MB), qualità di render (bassa/media/alta → limita la risoluzione massima), scorrimento continuo on/off.
 
-L'interfaccia usa il **look & feel di sistema di Java Swing** (impostato in `Main`). Le impostazioni sono salvate in **`impostazioni.toml` nella radice della cartella del programma** (la directory che contiene `classes/` o il jar — nell'installazione è la radice della cartella installata) e lette da lì all'avvio. Le classi UI pesanti (pannello continuo, viewer, card delle feature, miniature) vengono **istanziate in modo lazy**, solo quando servono davvero; il render usa un thread singolo con cache LRU, così gira anche su PC con CPU poco potenti e poca RAM (`run.sh` avvia la JVM con `-Xmx512m`).
+L'interfaccia usa il **look & feel di sistema di Java Swing** (impostato in `Main`). Le impostazioni si modificano nella finestra delle preferenze e **diventano operative solo dopo il pulsante "Salva"**, che le scrive in **`impostazioni.toml` nella radice della cartella del programma** (la directory che contiene `classes/` o il jar — nell'installazione è la radice della cartella installata) e le riapplica subito; "Annulla" scarta le modifiche ricaricando il file. Chiavi: `velocita_rotella`, `scorrimento_continuo`, `cache_pagine_mb`, `qualita_render`, sezione `[shortcut]`. Le classi UI pesanti (pannello continuo, viewer, card delle feature, miniature) vengono **istanziate in modo lazy**, solo quando servono davvero; il render usa un thread singolo con cache LRU, così gira anche su PC con CPU poco potenti e poca RAM (`run.sh` avvia la JVM con `-Xmx512m`).
 
 ## Struttura
 
@@ -50,7 +50,7 @@ pdf-reader/
 │           ├── pages/ThumbnailFeature.java + ThumbnailPanel.java       # card "Pagine"
 │           ├── bookmarks/BookmarkFeature.java + BookmarkPanel.java     # card "Segnalibri" + toolbar + comando Ctrl+S
 │           └── settings/SettingsFeature.java + SettingsDialog.java       # SOLO menu "Impostazioni" (niente card laterale) + finestra preferenze
-├── test/pdfreader/       # ModelTest, FeatureLoaderTest, SettingsTest, PerformanceTest, ReliabilityTest, ScrollBehaviorTest
+├── test/pdfreader/       # ModelTest, FeatureLoaderTest, SettingsTest, SettingsApplyTest (ogni impostazione), PerformanceTest, ReliabilityTest, ScrollBehaviorTest
 ├── installer/            # INSTALLER JAVA autocontenuto e indipendente dal programma
 │   ├── src/installer/     #   Main, Installer, Step, InstallContext, util/Io
 │   ├── src/installer/steps/  # passi: ResolveDependencies, Compile, Assemble, Launcher (via ServiceLoader)

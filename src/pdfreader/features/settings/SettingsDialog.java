@@ -6,8 +6,9 @@ import java.awt.FlowLayout;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
+import java.util.LinkedHashMap;
 import java.util.List;
-import javax.swing.AbstractAction;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -18,6 +19,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
@@ -31,10 +33,15 @@ import pdfreader.core.AppContext;
 import pdfreader.core.Command;
 import pdfreader.core.CommandRegistry;
 import pdfreader.core.Settings;
+import pdfreader.core.SettingsChangedEvent;
 
 /**
  * Finestra delle impostazioni divisa in sezioni con bottoni laterali
- * (CardLayout): "Aspetto" e "Comandi".
+ * (CardLayout): "Comandi" e "Performance".
+ *
+ * Le modifiche sono in STAGING: diventano operative e vengono salvate nel
+ * file TOML solo quando si preme "Salva" (apply + settings.save() + evento
+ * SettingsChangedEvent). "Annulla" ricarica il file e scarta le modifiche.
  */
 public class SettingsDialog extends JDialog {
 
@@ -42,12 +49,18 @@ public class SettingsDialog extends JDialog {
     private static final String CARD_PERFORMANCE = "performance";
 
     private final AppContext context;
+    private final Settings settings;
     private final CardLayout cards = new CardLayout();
     private final JPanel cardPanel = new JPanel(cards);
+    private final Map<String, KeyStroke> pendingShortcuts = new LinkedHashMap<>(); // null = rimuovi
+    private final JLabel statusLabel = new JLabel(" ");
+    private CommandsPanel commandsPanel;
+    private PerformancePanel performancePanel;
 
     public SettingsDialog(AppContext context) {
         super(context.getRootWindow(), "Impostazioni", ModalityType.MODELESS);
         this.context = context;
+        this.settings = context.getSettings();
         setLayout(new BorderLayout(8, 8));
 
         JPanel side = new JPanel();
@@ -57,13 +70,29 @@ public class SettingsDialog extends JDialog {
         addSectionButton(side, group, "Comandi", CARD_COMMANDS, true);
         addSectionButton(side, group, "Performance", CARD_PERFORMANCE, false);
 
-        cardPanel.add(new CommandsPanel(context), CARD_COMMANDS);
-        cardPanel.add(new PerformancePanel(context), CARD_PERFORMANCE);
+        commandsPanel = new CommandsPanel();
+        performancePanel = new PerformancePanel();
+        cardPanel.add(commandsPanel, CARD_COMMANDS);
+        cardPanel.add(performancePanel, CARD_PERFORMANCE);
+
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(statusLabel, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JButton save = new JButton("Salva");
+        save.setToolTipText("Rende operative le impostazioni e le salva in impostazioni.toml");
+        save.addActionListener(e -> saveAll());
+        JButton cancel = new JButton("Annulla");
+        cancel.setToolTipText("Scarta le modifiche non salvate");
+        cancel.addActionListener(e -> cancelAll());
+        buttons.add(save);
+        buttons.add(cancel);
+        bottom.add(buttons, BorderLayout.EAST);
 
         add(side, BorderLayout.WEST);
         add(cardPanel, BorderLayout.CENTER);
+        add(bottom, BorderLayout.SOUTH);
 
-        setSize(700, 500);
+        setSize(700, 520);
         setLocationRelativeTo(getOwner());
     }
 
@@ -78,87 +107,67 @@ public class SettingsDialog extends JDialog {
         side.add(Box.createVerticalStrut(6));
     }
 
-    // ------------------------------------------------------------------
-    // Sezione Performance
-    // ------------------------------------------------------------------
+    /** Staging di uno shortcut modificato (applicato solo su Salva). */
+    void stageShortcut(String commandId, KeyStroke ksOrNull) {
+        pendingShortcuts.put(commandId, ksOrNull);
+        commandsPanel.refreshTable();
+        statusLabel.setText("Modifiche in attesa di salvataggio (" + pendingShortcuts.size() + " shortcut)");
+    }
 
-    static class PerformancePanel extends JPanel {
-        PerformancePanel(AppContext context) {
-            super(new BorderLayout(8, 8));
-            setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-            Settings settings = context.getSettings();
+    boolean hasPendingChanges() {
+        return !pendingShortcuts.isEmpty()
+                || commandsPanel.wheelValue() != settings.getWheelSpeed()
+                || performancePanel.differsFrom(settings);
+    }
 
-            JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 8, 8));
-
-            // RAM massima per la cache delle pagine renderizzate
-            form.add(new JLabel("RAM max cache pagine (MB):"));
-            JSpinner cache = new JSpinner(new SpinnerNumberModel(
-                    settings.getCachePagineMb(), Settings.MIN_CACHE_MB, Settings.MAX_CACHE_MB, 16));
-            cache.addChangeListener(e -> {
-                settings.setCachePagineMb((Integer) cache.getValue());
-                settings.save();
-                context.getEventBus().publish(new pdfreader.core.SettingsChangedEvent());
-            });
-            form.add(cache);
-
-            // qualità di render (cap della scala: aiuta CPU/RAM deboli)
-            form.add(new JLabel("Qualità di render:"));
-            JComboBox<String> quality = new JComboBox<>(new String[]{"bassa", "media", "alta"});
-            quality.setSelectedItem(settings.getQualitaRender());
-            quality.addActionListener(e -> {
-                settings.setQualitaRender((String) quality.getSelectedItem());
-                settings.save();
-                context.getEventBus().publish(new pdfreader.core.SettingsChangedEvent());
-            });
-            form.add(quality);
-
-            // modalità scorrimento continuo (default) o pagina singola
-            form.add(new JLabel("Scorrimento continuo (di default):"));
-            javax.swing.JCheckBox continuous = new javax.swing.JCheckBox();
-            continuous.setSelected(settings.isContinuousScroll());
-            continuous.addActionListener(e -> {
-                settings.setContinuousScroll(continuous.isSelected());
-                settings.save();
-                context.getEventBus().publish(new pdfreader.core.SettingsChangedEvent());
-            });
-            form.add(continuous);
-
-            add(form, BorderLayout.NORTH);
-            add(new JLabel("<html><body style='width:420px'>Queste impostazioni riducono l'uso di CPU e RAM: "
-                    + "la cache limita la memoria per le pagine renderizzate, la qualità di render limita la "
-                    + "risoluzione massima, lo scorrimento continuo renderizza solo le pagine visibili.</body></html>"),
-                    BorderLayout.CENTER);
+    /** Salva: applica le modifiche, scrive il TOML, publica l'evento. */
+    private void saveAll() {
+        settings.setWheelSpeed(commandsPanel.wheelValue());
+        performancePanel.applyTo(settings);
+        CommandRegistry registry = context.getCommandRegistry();
+        for (Map.Entry<String, KeyStroke> e : pendingShortcuts.entrySet()) {
+            registry.setShortcut(e.getKey(), e.getValue()); // persiste su settings
         }
+        JRootPane root = (JRootPane) SwingUtilities.getRootPane(context.getRootWindow());
+        if (root != null) {
+            registry.applyBindings(root);
+        }
+        settings.save(); // -> impostazioni.toml nella radice del programma
+        context.getEventBus().publish(new SettingsChangedEvent());
+        pendingShortcuts.clear();
+        commandsPanel.refreshTable();
+        statusLabel.setText("Impostazioni salvate in " + settings.getFile().getFileName());
+    }
+
+    /** Annulla: ricarica dal TOML e scarta lo staging. */
+    private void cancelAll() {
+        settings.load();
+        pendingShortcuts.clear();
+        commandsPanel.resetFrom(settings, context.getCommandRegistry());
+        performancePanel.resetFrom(settings);
+        statusLabel.setText("Modifiche annullate (ricaricate da " + settings.getFile().getFileName() + ")");
     }
 
     // ------------------------------------------------------------------
-    // Sezione Comandi
+    // Sezione Comandi: velocità rotella (staging) + shortcut (staging)
     // ------------------------------------------------------------------
 
-    static class CommandsPanel extends JPanel {
-        private final AppContext context;
+    class CommandsPanel extends JPanel {
+        private final JSpinner wheelSpinner;
         private final ShortcutTableModel tableModel;
 
-        CommandsPanel(AppContext context) {
+        CommandsPanel() {
             super(new BorderLayout(8, 8));
-            this.context = context;
             setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-            // velocità di scorrimento della rotella
             JPanel wheel = new JPanel(new FlowLayout(FlowLayout.LEFT));
             wheel.add(new JLabel("Velocità di scorrimento della rotella:"));
-            Settings settings = context.getSettings();
-            JSpinner speed = new JSpinner(new SpinnerNumberModel(
+            wheelSpinner = new JSpinner(new SpinnerNumberModel(
                     settings.getWheelSpeed(), Settings.MIN_WHEEL_SPEED, Settings.MAX_WHEEL_SPEED, 1));
-            speed.addChangeListener(e -> {
-                settings.setWheelSpeed((Integer) speed.getValue());
-                settings.save();
-            });
-            wheel.add(speed);
+            wheel.add(wheelSpinner);
             add(wheel, BorderLayout.NORTH);
 
-            // tabella dei comandi con shortcut
-            tableModel = new ShortcutTableModel(context.getCommandRegistry());
+            tableModel = new ShortcutTableModel();
             JTable table = new JTable(tableModel);
             table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             table.setFillsViewportHeight(true);
@@ -170,15 +179,26 @@ public class SettingsDialog extends JDialog {
             JButton reset = new JButton("Ripristina predefinite");
             reset.addActionListener(e -> {
                 for (Command c : context.getCommandRegistry().all()) {
-                    context.getCommandRegistry().resetShortcut(c.getId());
+                    stageShortcut(c.getId(), c.getDefaultKeyStroke());
                 }
-                context.getCommandRegistry().applyBindings(
-                        (javax.swing.JRootPane) SwingUtilities.getRootPane(context.getRootWindow()));
-                tableModel.refresh();
+                statusLabel.setText("Shortcut ripristinate (in attesa di salvataggio)");
             });
             buttons.add(edit);
             buttons.add(reset);
             add(buttons, BorderLayout.SOUTH);
+        }
+
+        int wheelValue() {
+            return (Integer) wheelSpinner.getValue();
+        }
+
+        void refreshTable() {
+            tableModel.refresh();
+        }
+
+        void resetFrom(Settings s, CommandRegistry registry) {
+            wheelSpinner.setValue(s.getWheelSpeed());
+            tableModel.refresh();
         }
 
         private void editSelected(JTable table) {
@@ -189,28 +209,21 @@ public class SettingsDialog extends JDialog {
                 return;
             }
             Command command = tableModel.commandAt(row);
-            ShortcutEditorDialog editor = new ShortcutEditorDialog(this, context, command);
+            ShortcutEditorDialog editor = new ShortcutEditorDialog(SettingsDialog.this, context, command);
             editor.setVisible(true);
-            if (editor.applied()) {
-                context.getCommandRegistry().applyBindings(
-                        (javax.swing.JRootPane) SwingUtilities.getRootPane(context.getRootWindow()));
-                tableModel.refresh();
-            }
         }
     }
 
-    /** Modello della tabella comandi: descrizione + shortcut corrente. */
-    static class ShortcutTableModel extends AbstractTableModel {
-        private final CommandRegistry registry;
-        private List<Command> commands;
+    /** Modello tabella comandi con overlay delle modifiche in staging. */
+    class ShortcutTableModel extends AbstractTableModel {
+        private List<Command> commands = List.of();
 
-        ShortcutTableModel(CommandRegistry registry) {
-            this.registry = registry;
+        ShortcutTableModel() {
             refresh();
         }
 
         void refresh() {
-            commands = List.copyOf(registry.all());
+            commands = List.copyOf(context.getCommandRegistry().all());
             fireTableDataChanged();
         }
 
@@ -239,27 +252,88 @@ public class SettingsDialog extends JDialog {
             if (column == 0) {
                 return c.getDescription();
             }
+            if (pendingShortcuts.containsKey(c.getId())) {
+                KeyStroke ks = pendingShortcuts.get(c.getId());
+                return (ks == null ? "—" : ks.toString()) + "  (non salvato)";
+            }
             KeyStroke ks = c.getKeyStroke();
             return ks == null ? "—" : ks.toString();
         }
     }
 
     // ------------------------------------------------------------------
-    // Editor di una singola shortcut, con registrazione da tastiera
+    // Sezione Performance (staging: applyTo solo su Salva)
+    // ------------------------------------------------------------------
+
+    class PerformancePanel extends JPanel {
+        private final JSpinner cacheSpinner;
+        private final JComboBox<String> qualityCombo;
+        private final javax.swing.JCheckBox continuousBox;
+
+        PerformancePanel() {
+            super(new BorderLayout(8, 8));
+            setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+            JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 8, 8));
+
+            form.add(new JLabel("RAM max cache pagine (MB):"));
+            cacheSpinner = new JSpinner(new SpinnerNumberModel(
+                    settings.getCachePagineMb(), Settings.MIN_CACHE_MB, Settings.MAX_CACHE_MB, 16));
+            form.add(cacheSpinner);
+
+            form.add(new JLabel("Qualità di render:"));
+            qualityCombo = new JComboBox<>(new String[]{"bassa", "media", "alta"});
+            qualityCombo.setSelectedItem(settings.getQualitaRender());
+            form.add(qualityCombo);
+
+            form.add(new JLabel("Scorrimento continuo (di default):"));
+            continuousBox = new javax.swing.JCheckBox();
+            continuousBox.setSelected(settings.isContinuousScroll());
+            form.add(continuousBox);
+
+            add(form, BorderLayout.NORTH);
+            add(new JLabel("<html><body style='width:420px'>Queste impostazioni riducono l'uso di CPU e RAM: "
+                    + "la cache limita la memoria per le pagine renderizzate, la qualità di render limita la "
+                    + "risoluzione massima, lo scorrimento continuo renderizza solo le pagine visibili. "
+                    + "Diventa/no operative solo dopo <b>Salva</b>.</body></html>"),
+                    BorderLayout.CENTER);
+        }
+
+        boolean differsFrom(Settings s) {
+            return (Integer) cacheSpinner.getValue() != s.getCachePagineMb()
+                    || !qualityCombo.getSelectedItem().equals(s.getQualitaRender())
+                    || continuousBox.isSelected() != s.isContinuousScroll();
+        }
+
+        void applyTo(Settings s) {
+            s.setCachePagineMb((Integer) cacheSpinner.getValue());
+            s.setQualitaRender((String) qualityCombo.getSelectedItem());
+            s.setContinuousScroll(continuousBox.isSelected());
+        }
+
+        void resetFrom(Settings s) {
+            cacheSpinner.setValue(s.getCachePagineMb());
+            qualityCombo.setSelectedItem(s.getQualitaRender());
+            continuousBox.setSelected(s.isContinuousScroll());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Editor di una singola shortcut, con registrazione da tastiera (staging)
     // ------------------------------------------------------------------
 
     static class ShortcutEditorDialog extends JDialog {
+        private final SettingsDialog owner;
         private final AppContext context;
         private final Command command;
         private KeyStroke captured;
-        private boolean applied = false;
+        private boolean removeRequested = false;
         private boolean recording = false;
         private final JLabel capturedLabel;
         private KeyEventDispatcher dispatcher;
 
-        ShortcutEditorDialog(JPanel owner, AppContext context, Command command) {
-            super((java.awt.Window) SwingUtilities.getWindowAncestor(owner),
-                    "Shortcut per: " + command.getDescription(), ModalityType.APPLICATION_MODAL);
+        ShortcutEditorDialog(SettingsDialog owner, AppContext context, Command command) {
+            super(owner, "Shortcut per: " + command.getDescription(), ModalityType.APPLICATION_MODAL);
+            this.owner = owner;
             this.context = context;
             this.command = command;
             setLayout(new BorderLayout(8, 8));
@@ -280,14 +354,12 @@ public class SettingsDialog extends JDialog {
             add(center, BorderLayout.CENTER);
 
             JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-            JButton apply = new JButton("Applica");
+            JButton apply = new JButton("Usa questa");
             apply.addActionListener(e -> apply());
             JButton remove = new JButton("Rimuovi");
             remove.addActionListener(e -> {
-                if (context.getCommandRegistry().setShortcut(command.getId(), null)) {
-                    applied = true;
-                    dispose();
-                }
+                removeRequested = true;
+                dispose();
             });
             JButton cancel = new JButton("Annulla");
             cancel.addActionListener(e -> dispose());
@@ -298,10 +370,6 @@ public class SettingsDialog extends JDialog {
 
             pack();
             setLocationRelativeTo(getOwner());
-        }
-
-        boolean applied() {
-            return applied;
         }
 
         private void toggleRecording(JButton record) {
@@ -349,21 +417,20 @@ public class SettingsDialog extends JDialog {
         }
 
         private void apply() {
-            if (captured == null) {
+            KeyStroke ks = removeRequested ? null : captured;
+            if (ks == null && !removeRequested) {
                 dispose();
                 return;
             }
-            Command conflict = context.getCommandRegistry().conflict(captured, command.getId());
+            Command conflict = context.getCommandRegistry().conflict(ks, command.getId());
             if (conflict != null) {
                 JOptionPane.showMessageDialog(this,
                         "Combinazione già assegnata a: " + conflict.getDescription(),
                         "Conflitto di shortcut", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            if (context.getCommandRegistry().setShortcut(command.getId(), captured)) {
-                applied = true;
-                dispose();
-            }
+            owner.stageShortcut(command.getId(), ks); // staging: operativa solo su Salva
+            dispose();
         }
 
         @Override
