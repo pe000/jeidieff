@@ -29,12 +29,13 @@ public class ReliabilityTest {
 
         // 1) impostazioni: file corrotto o assente -> default, nessun crash
         Path corrupt = tmp.resolve("impostazioni.toml");
-        Files.writeString(corrupt, "tema = [rotto\nvelocita_rotella = abc\n[[[\n");
+        Files.writeString(corrupt, "velocita_rotella = abc\n[[[\n");
         Settings s1 = new Settings(corrupt);
-        check(s1.getTheme().equals("classica") && s1.getWheelSpeed() == Settings.DEFAULT_WHEEL_SPEED
+        check(s1.getWheelSpeed() == Settings.DEFAULT_WHEEL_SPEED
                 && s1.isContinuousScroll(), "file TOML corrotto -> default senza crash");
         Settings s2 = new Settings(tmp.resolve("manca.toml"));
-        check(s2.getTheme().equals("classica") && s2.isContinuousScroll(), "file assente -> default");
+        check(s2.isContinuousScroll() && s2.getWheelSpeed() == Settings.DEFAULT_WHEEL_SPEED,
+                "file assente -> default");
 
         // 2) EventBus: un listener che lancia non blocca gli altri né il bus
         EventBus bus = new EventBus();

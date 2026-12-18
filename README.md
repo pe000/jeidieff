@@ -16,11 +16,10 @@ Scorrimento pagina con la **rotella del mouse**: rotella = scroll verticale, `Sh
 **Scorrimento continuo di default**: le pagine scorrono in una colonna unica e vengono renderizzate in modo lazy solo quando entrano nel viewport (cache LRU con budget di RAM). I bottoni **< Indietro / Avanti >** stanno **in fondo alla finestra di lettura** (barra inferiore), non in alto.
 
 **Menu bar e impostazioni**: menu `File` (Apri…, Esci) e menu **`Impostazioni` → `Preferenze…`** (unico punto di accesso alle impostazioni, solo da menu a tendina — il pannello laterale resta dedicato a Pagine e Segnalibri). La finestra delle preferenze è divisa in sezioni con bottoni laterali:
-- **Aspetto** — tema dell'interfaccia Swing: *Swing default (classica)*, *Scura*, *Bianca*; in ogni variante i colori del testo sono accoppiati allo sfondo per restare leggibili. Anteprima in tempo reale.
 - **Comandi** — tabella di tutti i comandi con le shortcut attuali, pannello di modifica con **registrazione da tastiera** (tasto "Registra…", poi premi la combinazione; `ESC` annulla), controllo dei conflitti, ripristino dei default; e **velocità di scorrimento della rotella** (1–10).
 - **Performance** — RAM massima della cache pagine (16–512 MB), qualità di render (bassa/media/alta → limita la risoluzione massima), scorrimento continuo on/off.
 
-Le impostazioni sono salvate in **`impostazioni.toml` nella radice della cartella del programma** (la directory che contiene `classes/` o il jar — nell'installazione è la radice della cartella installata) e lette da lì all'avvio. Le classi UI pesanti (pannello continuo, viewer, card delle feature, miniature) vengono **istanziate in modo lazy**, solo quando servono davvero; il render usa un thread singolo con cache LRU, così gira anche su PC con CPU poco potenti e poca RAM (`run.sh` avvia la JVM con `-Xmx256m`).
+L'interfaccia usa il **look & feel di sistema di Java Swing** (impostato in `Main`). Le impostazioni sono salvate in **`impostazioni.toml` nella radice della cartella del programma** (la directory che contiene `classes/` o il jar — nell'installazione è la radice della cartella installata) e lette da lì all'avvio. Le classi UI pesanti (pannello continuo, viewer, card delle feature, miniature) vengono **istanziate in modo lazy**, solo quando servono davvero; il render usa un thread singolo con cache LRU, così gira anche su PC con CPU poco potenti e poca RAM (`run.sh` avvia la JVM con `-Xmx512m`).
 
 ## Struttura
 
@@ -41,7 +40,6 @@ pdf-reader/
 │       │   ├── RenderService.java        #   render asincrono delle pagine (cancella il task precedente)
 │       │   ├── Command.java + CommandRegistry.java  # comandi con shortcut configurabili (menu/tastiera)
 │       │   ├── Settings.java + Toml.java  #   impostazioni persistenti in <root>/impostazioni.toml (TOML)
-│       │   ├── Theme.java                #   temi UI: classica / scura / bianca
 │       │   ├── PageCache.java            #   cache LRU pagine con budget RAM
 │       │   └── ContinuousScrollPanel.java  # vista a scorrimento continuo (render lazy sul viewport)
 │       │   ├── PdfDocumentModel.java     #   wrapper PDFBox: render pagine, lettura/scrittura outline

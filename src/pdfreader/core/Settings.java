@@ -10,7 +10,7 @@ import java.util.Map;
  * nella radice della cartella del programma (la directory che contiene
  * classes/ oppure il jar): è lì che viene cercato.
  *
- * Chiavi: tema, velocita_rotella, scorrimento_continuo, cache_pagine_mb,
+ * Chiavi: velocita_rotella, scorrimento_continuo, cache_pagine_mb,
  * qualita_render, e la sezione [shortcut].
  */
 public class Settings {
@@ -25,7 +25,6 @@ public class Settings {
     public static final String DEFAULT_QUALITY = "media";
 
     private final Path file;
-    private String theme = Theme.CLASSICA.id();
     private int wheelSpeed = DEFAULT_WHEEL_SPEED;
     private boolean continuousScroll = true;   // scorrimento continuo di default
     private int cacheMb = DEFAULT_CACHE_MB;
@@ -64,14 +63,6 @@ public class Settings {
 
     public Path getFile() {
         return file;
-    }
-
-    public String getTheme() {
-        return theme;
-    }
-
-    public void setTheme(String theme) {
-        this.theme = theme;
     }
 
     public int getWheelSpeed() {
@@ -138,8 +129,6 @@ public class Settings {
         } catch (Exception e) {
             return;
         }
-        // byId normalizza: qualsiasi valore non valido torna al tema di default
-        theme = Theme.byId(Toml.getString(m, "tema", theme)).id();
         setWheelSpeed(Toml.getInt(m, "velocita_rotella", wheelSpeed));
         continuousScroll = Toml.getBool(m, "scorrimento_continuo", continuousScroll);
         setCachePagineMb(Toml.getInt(m, "cache_pagine_mb", cacheMb));
@@ -153,7 +142,6 @@ public class Settings {
 
     public void save() {
         Map<String, String> flat = new LinkedHashMap<>();
-        flat.put("tema", theme);
         flat.put("velocita_rotella", String.valueOf(wheelSpeed));
         flat.put("scorrimento_continuo", String.valueOf(continuousScroll));
         flat.put("cache_pagine_mb", String.valueOf(cacheMb));

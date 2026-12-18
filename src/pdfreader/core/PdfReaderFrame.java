@@ -112,7 +112,6 @@ public class PdfReaderFrame extends JFrame implements AppContext {
 
         continuousMode = settings.isContinuousScroll();
         setupView();
-        Theme.byId(settings.getTheme()).apply(this);
         updateUiState();
     }
 

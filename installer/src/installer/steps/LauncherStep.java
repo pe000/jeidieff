@@ -50,7 +50,6 @@ public class LauncherStep implements Step {
         if (!Files.exists(toml)) {
             Io.writeString(toml,
                     "# impostazioni lecteur-pdf\n"
-                    + "tema = \"classica\"\n"
                     + "velocita_rotella = 3\n"
                     + "scorrimento_continuo = true\n"
                     + "cache_pagine_mb = 64\n"

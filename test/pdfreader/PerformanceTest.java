@@ -47,14 +47,14 @@ public class PerformanceTest {
         Path tmp = Files.createTempDirectory("toml-test");
         Path f = tmp.resolve("impostazioni.toml");
         Map<String, String> flat = new LinkedHashMap<>();
-        flat.put("tema", "bianca");
-        flat.put("velocita_rotella", "5");
+                flat.put("velocita_rotella", "5");
+        flat.put("qualita_render", "media");
         flat.put("scorrimento_continuo", "true");
         Map<String, String> shortcuts = new LinkedHashMap<>();
         shortcuts.put("open", "ctrl pressed O");
         Toml.write(f, flat, shortcuts);
         Map<String, String> parsed = Toml.parse(f);
-        check(Toml.getString(parsed, "tema", "x").equals("bianca"), "TOML string");
+        check(Toml.getString(parsed, "qualita_render", "x").equals("media"), "TOML string");
         check(Toml.getInt(parsed, "velocita_rotella", 0) == 5, "TOML int");
         check(Toml.getBool(parsed, "scorrimento_continuo", false), "TOML bool");
         check(Toml.getString(parsed, "shortcut.open", null).equals("ctrl pressed O"), "TOML sezione [shortcut]");

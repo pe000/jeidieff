@@ -31,7 +31,6 @@ import pdfreader.core.AppContext;
 import pdfreader.core.Command;
 import pdfreader.core.CommandRegistry;
 import pdfreader.core.Settings;
-import pdfreader.core.Theme;
 
 /**
  * Finestra delle impostazioni divisa in sezioni con bottoni laterali
@@ -39,7 +38,6 @@ import pdfreader.core.Theme;
  */
 public class SettingsDialog extends JDialog {
 
-    private static final String CARD_ASPECT = "aspetto";
     private static final String CARD_COMMANDS = "comandi";
     private static final String CARD_PERFORMANCE = "performance";
 
@@ -56,11 +54,9 @@ public class SettingsDialog extends JDialog {
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         ButtonGroup group = new ButtonGroup();
-        addSectionButton(side, group, "Aspetto", CARD_ASPECT, true);
-        addSectionButton(side, group, "Comandi", CARD_COMMANDS, false);
+        addSectionButton(side, group, "Comandi", CARD_COMMANDS, true);
         addSectionButton(side, group, "Performance", CARD_PERFORMANCE, false);
 
-        cardPanel.add(new AspectPanel(context), CARD_ASPECT);
         cardPanel.add(new CommandsPanel(context), CARD_COMMANDS);
         cardPanel.add(new PerformancePanel(context), CARD_PERFORMANCE);
 
@@ -80,40 +76,6 @@ public class SettingsDialog extends JDialog {
         group.add(b);
         side.add(b);
         side.add(Box.createVerticalStrut(6));
-    }
-
-    // ------------------------------------------------------------------
-    // Sezione Aspetto
-    // ------------------------------------------------------------------
-
-    static class AspectPanel extends JPanel {
-        AspectPanel(AppContext context) {
-            super(new BorderLayout(8, 8));
-            setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-            Settings settings = context.getSettings();
-
-            JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-            top.add(new JLabel("Tema dell'interfaccia:"));
-            JComboBox<Theme> combo = new JComboBox<>(Theme.values());
-            combo.setSelectedItem(Theme.byId(settings.getTheme()));
-            combo.addActionListener(e -> {
-                Theme theme = (Theme) combo.getSelectedItem();
-                settings.setTheme(theme.id());
-                settings.save();
-                theme.apply(context.getRootWindow()); // applique subito a tutta l'app
-            });
-            top.add(combo);
-            add(top, BorderLayout.NORTH);
-
-            // anteprima: i componenti cambiano colore applicando il tema
-            JPanel preview = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
-            preview.setBorder(BorderFactory.createTitledBorder("Anteprima"));
-            preview.add(new JLabel("Testo di esempio"));
-            preview.add(new javax.swing.JTextField("campo di testo", 14));
-            preview.add(new JButton("Pulsante"));
-            preview.add(new javax.swing.JCheckBox("opzione"));
-            add(preview, BorderLayout.CENTER);
-        }
     }
 
     // ------------------------------------------------------------------
