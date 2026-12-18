@@ -61,6 +61,13 @@ public class ThumbnailPanel extends JPanel {
         scroll = new JScrollPane(listPanel);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         scroll.getViewport().addChangeListener(e -> scheduleLoad());
+        // quando la lista viene ridimensionata dal viewport, ricarica le miniature visibili
+        listPanel.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                scheduleLoad();
+            }
+        });
         add(hint, BorderLayout.NORTH);
         add(scroll, BorderLayout.CENTER);
     }
@@ -125,6 +132,9 @@ public class ThumbnailPanel extends JPanel {
         int last = -1;
         for (int i = 0; i < thumbButtons.size(); i++) {
             Rectangle b = thumbButtons.get(i).getBounds();
+            if (b.height <= 0) {
+                continue; // non ancora layout: non considerarla visibile
+            }
             if (b.y + b.height < view.y - 100) {
                 continue;
             }
@@ -211,6 +221,28 @@ public class ThumbnailPanel extends JPanel {
 
     public int getSelectedPage() {
         return selectedPage;
+    }
+
+    // --- accessor di sola lettura (test/monitoraggio) ---
+
+    public int buttonCount() {
+        return thumbButtons.size();
+    }
+
+    public JButton buttonAt(int index) {
+        return thumbButtons.get(index);
+    }
+
+    public int loadedCount() {
+        return loaded.size();
+    }
+
+    public boolean isThumbnailLoaded(int index) {
+        return loaded.contains(index);
+    }
+
+    public javax.swing.JViewport viewport() {
+        return scroll.getViewport();
     }
 
     public void shutdown() {

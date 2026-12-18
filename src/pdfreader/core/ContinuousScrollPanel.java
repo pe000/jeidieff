@@ -20,8 +20,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.event.AncestorEvent;
-import javax.swing.event.AncestorListener;
 
 /**
  * Vista a scorrimento continuo: tutte le pagine in una colonna verticale,
@@ -48,21 +46,14 @@ public class ContinuousScrollPanel extends JPanel {
         this.cache = new PageCache(() -> (long) context.getSettings().getCachePagineMb() * 1024L * 1024L);
         context.getEventBus().subscribe(DocumentOpenedEvent.class, e -> rebuild());
         context.getEventBus().subscribe(DocumentClosedEvent.class, e -> shutdown());
-        addAncestorListener(new AncestorListener() {
-            @Override
-            public void ancestorAdded(AncestorEvent e) {
-                JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, ContinuousScrollPanel.this);
-                if (sp != null) {
-                    sp.getViewport().addChangeListener(ev -> scheduleVisible());
-                }
-            }
+        // il listener sul viewport viene attaccato lazy: quando il pannello
+        // e' davvero dentro uno JScrollPane (non fidarsi di ancestorAdded)
 
+        // quando il pannello viene ridimensionato dal viewport, ricarica le pagine visibili
+        addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
-            public void ancestorRemoved(AncestorEvent e) {
-            }
-
-            @Override
-            public void ancestorMoved(AncestorEvent e) {
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                scheduleVisible();
             }
         });
         rebuild();
@@ -103,6 +94,7 @@ public class ContinuousScrollPanel extends JPanel {
         }
         revalidate();
         repaint();
+        ensureViewportListener();
         SwingUtilities.invokeLater(() -> loadVisible(ep));
     }
 
@@ -114,7 +106,21 @@ public class ContinuousScrollPanel extends JPanel {
         }
     }
 
+    private boolean viewportListenerAttached = false;
+
+    private void ensureViewportListener() {
+        if (viewportListenerAttached) {
+            return;
+        }
+        JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+        if (sp != null) {
+            sp.getViewport().addChangeListener(ev -> scheduleVisible());
+            viewportListenerAttached = true;
+        }
+    }
+
     private void scheduleVisible() {
+        ensureViewportListener();
         if (debounce == null) {
             debounce = new Timer(120, (ActionEvent e) -> loadVisible(epoch.get()));
             debounce.setRepeats(false);
@@ -134,6 +140,9 @@ public class ContinuousScrollPanel extends JPanel {
         int last = -1;
         for (PageCell cell : cells.values()) {
             Rectangle b = cell.getBounds();
+            if (b.height <= 0) {
+                continue; // cella non ancora layout: non considerarla visibile
+            }
             if (b.y + b.height < view.y - 200) {
                 continue;
             }
@@ -173,7 +182,7 @@ public class ContinuousScrollPanel extends JPanel {
                 }
                 final BufferedImage result = img;
                 SwingUtilities.invokeLater(() -> {
-                    if (ep == epoch.get() && cells.get(page) == cell) {
+                                if (ep == epoch.get() && cells.get(page) == cell) {
                         cell.setImage(result);
                     }
                 });
@@ -191,6 +200,22 @@ public class ContinuousScrollPanel extends JPanel {
 
     public void shutdown() {
         Renderers.shutdown();
+    }
+
+    // --- accessor di sola lettura (test/monitoraggio) ---
+
+    public int cellCount() {
+        return cells.size();
+    }
+
+    public int cellY(int pageIndex) {
+        PageCell c = cells.get(pageIndex);
+        return c == null ? -1 : c.getBounds().y;
+    }
+
+    public boolean cellHasImage(int pageIndex) {
+        PageCell c = cells.get(pageIndex);
+        return c != null && c.hasImage();
     }
 
     /** Cella di una pagina: placeholder con dimensione fissa + immagine lazy. */

@@ -24,9 +24,9 @@ import pdfreader.core.Settings;
 public class FeatureLoaderTest {
 
     /** AppContext fittizio per testare le feature fuori dalla GUI. */
-    static class StubContext implements AppContext {
+    public static class StubContext implements AppContext {
         final EventBus bus = new EventBus();
-        final PdfDocumentModel model = new PdfDocumentModel();
+        public PdfDocumentModel model = new PdfDocumentModel();
         final Settings settings = new Settings(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "stub-settings.properties"));
         final CommandRegistry commands = new CommandRegistry(settings);
         int page = 0;

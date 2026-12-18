@@ -50,7 +50,7 @@ pdf-reader/
 │           ├── pages/ThumbnailFeature.java + ThumbnailPanel.java       # card "Pagine"
 │           ├── bookmarks/BookmarkFeature.java + BookmarkPanel.java     # card "Segnalibri" + toolbar + comando Ctrl+S
 │           └── settings/SettingsFeature.java + SettingsDialog.java       # SOLO menu "Impostazioni" (niente card laterale) + finestra preferenze
-├── test/pdfreader/       # ModelTest, FeatureLoaderTest, SettingsTest, PerformanceTest, ReliabilityTest
+├── test/pdfreader/       # ModelTest, FeatureLoaderTest, SettingsTest, PerformanceTest, ReliabilityTest, ScrollBehaviorTest
 ├── installer/            # INSTALLER JAVA autocontenuto e indipendente dal programma
 │   ├── src/installer/     #   Main, Installer, Step, InstallContext, util/Io
 │   ├── src/installer/steps/  # passi: ResolveDependencies, Compile, Assemble, Launcher (via ServiceLoader)
